@@ -31,7 +31,7 @@ It is a static site: HTML, CSS and JavaScript, no framework and no build step.
 
 ## The shared marking service, and its caps
 
-Marking is a model call, and a model call costs money. The shared service holds one key so students do not need one, and it is capped so it stays free:
+Marking is a model call, and a model call costs money. The service does three fixed things: mark one page, read a question paper, write one practice question on a named sub-topic. There is no parameter for the model, the prompt or the URL, so it cannot be used as an open relay. The shared service holds one key so students do not need one, and it is capped so it stays free:
 
 | Cap | Value |
 | --- | --- |
@@ -61,7 +61,7 @@ No links and no video: they add failure modes and buy nothing here.
 
 **3. Patch the gaps.** The lost marks become a schedule: reteach today, practice tomorrow, a timed retest in three days, a mixed set in a week, a final check at the end of the runway you choose.
 
-**4. Practice them.** A timed second attempt at the questions that cost you marks, then a Gap Closed card: marks recovered, out of how many, and the sub-topics still open.
+**4. Practice them.** A timed second attempt on the same sub-topics, with a fresh question each time, then a Gap Closed card: marks recovered, out of how many, and the sub-topics still open.
 
 The footer's **How it works** link says all of this plainly in one panel, for anyone who wants the engineering rather than the pitch.
 
@@ -73,7 +73,7 @@ The footer's **How it works** link says all of this plainly in one panel, for an
 - **A validator between the model and the scorecard.** Before a reply reaches the page, the app checks it: a question number twice, a number the paper does not have, a question missing from a single sheet, or a step split that does not add up to the question's marks. Any of those and the page is marked once more, with the model told exactly what was wrong. If the second reply still disagrees, the result is shown with a plain note saying the page was marked twice and did not agree. The model proposes; the app checks the proposal before anyone sees it.
 - **You can disagree with a mark.** Each step's mark is an input. Change it and the verdict, the totals, the red pen and the patch all follow your number. The wording is what an examiner would likely give, never a verdict on you.
 - **The patch ladder**, built from the loss rather than a generic timetable, at 1, 3, 7, 14 or 30 days. A short runway is triage: only the biggest losses get a slot.
-- **Practice**, on the same lost sub-topics: a timed second attempt at the questions that cost you marks, filtered by subject, chapter or sub-topic, checked against the same scheme. The clock is the exam's own, a minute and a half a mark. No model call, because the questions and the scheme are already on the paper.
+- **Practice**, on the same lost sub-topics: a timed second attempt, filtered by subject, chapter or sub-topic. The app asks the shared service for a **new** question on that sub-topic, so the re-attempt tests understanding rather than memory of the correction, and falls back to the student's own question when the service cannot answer. The clock is the exam's own, a minute and a half a mark, and the check is against the generated question's own scheme.
 - **Pages stay pages.** On a PDF, each question carries the page it was found on, the red pen draws only on that page, and a page with nothing on it is not an error.
 - **Slips and gaps, told apart.** Every lost step is tagged as a slip (a sign dropped, a unit missing, a number misread, arithmetic with the right method) or a gap (the wrong formula, a missing theorem, a method that does not apply). The scorecard shows the split as one bar: "5 marks lost: 0.5 slips, 4.5 concept gaps". That is the difference between fixing a habit and relearning a chapter.
 - **The plan leaves the app.** Print it, or download it as Markdown: the score, what cost you marks, the dated plan as checkboxes, and an error log split under slips and gaps.
