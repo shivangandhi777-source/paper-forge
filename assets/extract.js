@@ -57,7 +57,7 @@
     } catch (e) { msg = String(body || '').slice(0, 200); }
     if (status === 400 && /API key/i.test(msg)) return 'That key was not accepted. Check it is a Gemini API key from Google AI Studio.';
     if (status === 403) return 'Google refused the request: ' + (msg || 'the key may not have the Gemini API enabled.');
-    if (status === 429) return 'Free-tier limit hit for now. Wait a minute and press mark again.';
+    if (status === 429) return 'Your own key has hit Google\'s free limit for now. Wait a minute and press mark again, or press "Load the sample sheet" to keep looking around.';
     if (status === 404) return 'That model name was not found on this key. Try gemini-2.0-flash.';
     return 'The model call failed (' + status + '). ' + (msg || '');
   }
@@ -148,7 +148,9 @@
 
   function proxyError(err) {
     if (err && err.status === 429) {
-      return 'The free marking service has hit its limit for now. The sample paper still marks itself, and you can add your own key on the Paper tab to keep going.';
+      return (err.message && err.message.length > 40)
+        ? err.message
+        : 'The free marking service is busy right now. Press "Load the sample sheet" to see the whole flow in one click, or add your own free key in settings.';
     }
     if (err && err.status === 413) return 'That image is too big for the free service. Try a smaller photo.';
     if (err && err.status === 415) return 'The service takes JPEG or PNG photos only.';

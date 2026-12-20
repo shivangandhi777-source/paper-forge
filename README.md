@@ -4,7 +4,9 @@
 
 You get a test back with 5 out of 10 and no idea where the five marks went. Paper Forge takes a photo of your answer sheet, marks it step by step the way an examiner would, draws the red pen on the photo, and turns the marks you lost into dated work: 1, 3, 7, 14 or 30 days.
 
-No account. No server of ours. Nothing leaves your browser except one call to a model, with your own key.
+No account. The app itself is a static site with no backend of its own: your paper stays in the browser until you press Mark, and then one page image goes to a model and comes back marked.
+
+You do not need a key. Marking goes through a small shared service ([paper-forge-proxy](https://github.com/shivangandhi777-source/paper-forge-proxy)) that holds one key, so a student never has to make an account or paste anything. It has fixed caps, it is sized for people rather than scripts, and if it is ever busy the app says so, offers the one-click sample, and offers your own key as the way through. Nothing else about you is sent: no name, no roll number, no account.
 
 ---
 
@@ -24,8 +26,22 @@ It is a static site: HTML, CSS and JavaScript, no framework and no build step.
    python3 -m http.server 8080
    ```
    then open `http://localhost:8080`. Opening `index.html` directly works too, except the model call, which needs a real origin.
-3. Optional: a free Gemini API key from [Google AI Studio](https://aistudio.google.com/apikey), pasted on the Paper tab. It stays in your browser.
+3. Optional: your own free Gemini API key from [Google AI Studio](https://aistudio.google.com/apikey), pasted on the Paper tab. It stays in your browser and is used instead of the shared service, which is worth doing if you mark a lot in one sitting.
 4. Press **Load the sample sheet**, then **Mark the paper**.
+
+## The shared marking service, and its caps
+
+Marking is a model call, and a model call costs money. The shared service holds one key so students do not need one, and it is capped so it stays free:
+
+| Cap | Value |
+| --- | --- |
+| One page of answers | up to about 2 MB of image |
+| One connection | 30 marks an hour, 100 a day |
+| Everyone together | 600 marks a day |
+
+Thirty an hour is far more than a person reaches by hand; it exists to stop a script. Six hundred a day is roughly five days of remote judging spread across many judges. The counters sit in the function's memory, so on a serverless host they are per instance: a strong speed bump, not a hard wall. The hard ceiling on spend is the Google Cloud project behind the key, which has no billing attached and so cannot spend anything.
+
+When the service is busy, the app does not say "rate limited". It says the free service is busy, offers the one-click sample sheet so the app can still be seen working, and offers your own key.
 
 ## What goes in
 
