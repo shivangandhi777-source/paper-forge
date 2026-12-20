@@ -40,6 +40,7 @@
       marksAwarded: round1(awarded),
       marksTotal: round1(total),
       concept: String(s.concept || '').trim().slice(0, 60) || 'Unlabeled',
+      kind: String(s.kind || '').toLowerCase() === 'slip' ? 'slip' : 'gap',
       note: String(s.note || '').slice(0, 300)
     };
   }
