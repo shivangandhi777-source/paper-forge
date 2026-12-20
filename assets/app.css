@@ -207,3 +207,11 @@ footer{max-width:900px;margin:0 auto;padding:0 clamp(16px,4vw,48px) 48px;color:v
 .pfstep{display:flex;gap:10px;align-items:flex-start;padding:7px 0;font-size:14.5px;color:var(--ink-2);cursor:pointer}
 .pfstep input{margin-top:3px}
 .pfstep i{color:var(--ink-3);font-style:normal}
+
+/* phones: the three stages wrap instead of hiding behind a sideways scroll */
+@media (max-width:600px){
+  .stages{white-space:normal;flex-wrap:wrap;overflow-x:visible;row-gap:8px}
+  .stage{font-size:12.5px;padding:4px 10px}
+  .clock{font-size:18px}
+  .filters .field{min-width:0}
+}
