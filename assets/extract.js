@@ -5,7 +5,7 @@
 
   var ENDPOINT = 'https://generativelanguage.googleapis.com/v1beta/models/';
   /* The shared service. It holds one key, so a student never needs one. */
-  var PROXY = 'https://paper-forge-proxy.deployxa.online';
+  var PROXY = 'https://paper-forge-proxy.vercel.app';
 
   function schemeText(q) {
     var lines = [];
