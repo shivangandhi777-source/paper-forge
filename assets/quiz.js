@@ -8,6 +8,27 @@
   var SEC_PER_MARK = 90;   /* the exam's own pace: 1.5 minutes a mark */
 
   var run = null;          /* {items, index, left, timer} */
+  var GEN_KEY = 'paperforge.practice.v1';
+
+  function genCache() {
+    try { return JSON.parse(localStorage.getItem(GEN_KEY) || '{}'); } catch (e) { return {}; }
+  }
+  function genSave(map) {
+    try { localStorage.setItem(GEN_KEY, JSON.stringify(map)); } catch (e) { /* full */ }
+  }
+
+  /* Split "1 mark: ... 1 mark: ..." into steps the check phase can tick. */
+  function stepsFromScheme(scheme, marks) {
+    var out = [];
+    String(scheme || '').split(/\n|(?=\b\d+\s*marks?\s*:)/i).forEach(function (line) {
+      var t = String(line || '').trim();
+      if (!t) return;
+      var m = t.match(/^(\d+(?:\.\d+)?)\s*marks?\s*:\s*(.+)$/i);
+      if (m) out.push({ label: 'Step ' + (out.length + 1), text: m[2].trim(), marksTotal: Number(m[1]), marksAwarded: 0, concept: '', kind: 'gap', note: '' });
+    });
+    if (!out.length) out.push({ label: 'Answer', text: 'The whole answer, worth ' + marks + ' marks.', marksTotal: marks, marksAwarded: 0, concept: '', kind: 'gap', note: '' });
+    return out;
+  }
 
   function $(id) { return document.getElementById(id); }
   function uniq(list) {
@@ -107,14 +128,43 @@
 
   function paintQuestion() {
     var it = run.items[run.index];
+    var topic = it.topics[0] || it.chapter || 'this sub-topic';
+    if (it.gen === undefined) {
+      var cache = genCache();
+      var hit = cache[topic];
+      if (hit && hit.text) { it.gen = hit; }
+      else {
+        it.gen = null;
+        $('pfMeta').textContent = 'Writing a new question on ' + topic + '…';
+        PF.extract.practiceQuestion({
+          topic: topic, subject: it.subject, chapter: it.chapter, marks: it.marksTotal, avoid: it.text
+        }).then(function (data) {
+          if (!data || !data.text) throw new Error('empty');
+          var made = { text: String(data.text).slice(0, 500), marks: Number(data.marks) || it.marksTotal, scheme: String(data.scheme || '').slice(0, 900) };
+          var m = genCache(); m[topic] = made; genSave(m);
+          it.gen = made;
+          if (run && run.items[run.index] === it) paintQuestion();
+        }).catch(function () {
+          it.gen = false;
+          if (run && run.items[run.index] === it) paintQuestion();
+        });
+        $('pfQuestion').textContent = 'Q. ' + it.text;
+        $('pfClock').textContent = mmss(run.left);
+        $('pfNext').textContent = run.index + 1 === run.items.length ? 'Finish the set' : 'Next question';
+        return;
+      }
+    }
     $('pfStep').textContent = 'Question ' + (run.index + 1) + ' of ' + run.items.length;
-    $('pfQuestion').textContent = it.number + '. ' + it.text;
+    $('pfQuestion').textContent = it.gen && it.gen.text
+      ? it.gen.text
+      : 'Q. ' + it.text;
     $('pfMeta').innerHTML = '';
     var bits = [];
     if (it.subject) bits.push(it.subject);
     if (it.chapter) bits.push(it.chapter);
     if (it.topics.length) bits.push(it.topics.join(' · '));
-    bits.push(round1(it.marksTotal) + ' marks');
+    bits.push(round1((it.gen && it.gen.marks) || it.marksTotal) + ' marks');
+    bits.push(it.gen && it.gen.text ? 'a new question on ' + (it.topics[0] || 'this sub-topic') : 'the original question');
     $('pfMeta').textContent = bits.join('  ·  ');
     $('pfClock').textContent = mmss(run.left);
     $('pfClock').classList.toggle('low', run.left <= 30);
@@ -132,7 +182,7 @@
     stopTimer();
     if (run.index + 1 >= run.items.length) { toCheck(); return; }
     run.index += 1;
-    run.left = Math.round(run.items[run.index].marksTotal * SEC_PER_MARK);
+    run.left = Math.round(((run.items[run.index].gen && run.items[run.index].gen.marks) || run.items[run.index].marksTotal) * SEC_PER_MARK);
     paintQuestion();
     run.timer = setInterval(tick, 1000);
   }
@@ -156,9 +206,12 @@
       var wrap = document.createElement('div');
       wrap.className = 'pfq';
       var h = document.createElement('h3');
-      h.textContent = it.number + '. ' + (it.text.length > 120 ? it.text.slice(0, 118) + '…' : it.text);
+      var shown = (it.gen && it.gen.text) ? it.gen.text : it.text;
+      h.textContent = shown.length > 120 ? shown.slice(0, 118) + '…' : shown;
       wrap.appendChild(h);
-      it.steps.forEach(function (s, si) {
+      var steps = (it.gen && it.gen.text && it.gen.scheme) ? stepsFromScheme(it.gen.scheme, it.gen.marks || it.marksTotal) : it.steps;
+      it.checkSteps = steps;
+      steps.forEach(function (s, si) {
         var row = document.createElement('label');
         row.className = 'pfstep';
         var cb = document.createElement('input');
@@ -211,7 +264,7 @@
     Array.prototype.forEach.call($('pfCheckList').querySelectorAll('input[type=checkbox]'), function (cb) {
       if (cb.checked) return;
       var it = run.items[Number(cb.dataset.qi)];
-      var s = it.steps[Number(cb.dataset.si)];
+      var s = (it.checkSteps || it.steps)[Number(cb.dataset.si)];
       if (open.indexOf(s.concept) < 0) open.push(s.concept);
     });
     closed = closed.filter(function (c) { return open.indexOf(c) < 0; });

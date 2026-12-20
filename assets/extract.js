@@ -324,6 +324,59 @@
     ].join('\n');
   }
 
+
+  /* One new question on a sub-topic, for the practice tab. Falls back to the
+     student's own question if the service cannot answer. */
+  function practiceQuestion(opts) {
+    var payload = {
+      topic: String(opts.topic || '').slice(0, 120),
+      subject: String(opts.subject || '').slice(0, 60),
+      chapter: String(opts.chapter || '').slice(0, 80),
+      marks: Math.max(1, Math.min(6, Math.round(Number(opts.marks) || 2))),
+      avoid: String(opts.avoid || '').slice(0, 400)
+    };
+    var key = (opts.apiKey || '').trim();
+    if (!key) {
+      return fetch(PROXY + '/api/practice', {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
+        body: JSON.stringify(payload)
+      }).then(function (res) {
+        return res.json().then(function (j) {
+          if (!res.ok || !j || j.ok === false) { var e = new Error((j && j.error) || 'service'); e.status = res.status; throw e; }
+          return j.data;
+        });
+      }, function () { var e = new Error('offline'); e.status = 0; throw e; });
+    }
+    /* Own key: the same prompt, straight to the model. */
+    var prompt = [
+      'You are a CBSE examiner writing one practice question.',
+      'Sub-topic: ' + payload.topic + '.',
+      payload.subject ? 'Subject: ' + payload.subject + '.' : '',
+      payload.chapter ? 'Chapter: ' + payload.chapter + '.' : '',
+      'It is worth ' + payload.marks + ' marks.',
+      payload.avoid ? 'The student has already seen this question, so do not repeat it: ' + payload.avoid : '',
+      'Return JSON only: {"text":"the question","marks":' + payload.marks + ',"scheme":"one line per step, each starting with the marks it carries"}',
+      'Test the same sub-topic, keep it answerable in ' + Math.round(payload.marks * 1.5) + ' minutes, and make the scheme add up to exactly ' + payload.marks + ' marks.'
+    ].filter(Boolean).join('\n');
+    var model = opts.model || 'gemini-flash-lite-latest';
+    var gc = { temperature: 0.4, responseMimeType: 'application/json' };
+    if (/^gemini-2\./.test(model)) gc.thinkingConfig = { thinkingBudget: 0 };
+    var ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 45000) : null;
+    return callApi(ENDPOINT + encodeURIComponent(model) + ':generateContent?key=' + encodeURIComponent(key), {
+      contents: [{ role: 'user', parts: [{ text: prompt }] }],
+      generationConfig: gc
+    }, ctrl).then(function (json) {
+      if (timer) clearTimeout(timer);
+      var cand = (json.candidates || [])[0] || {};
+      var out = ((cand.content || {}).parts || []).filter(function (p) { return p.text; }).map(function (p) { return p.text; }).join('');
+      var parsed = parseJson(out);
+      if (!parsed) throw new Error('The practice question could not be read.');
+      return parsed;
+    });
+  }
+
   /** extractScheme({imageDataUrl, apiKey, model}) -> [{number, text, marks, scheme}] */
   function extractScheme(opts) {
     var key = (opts.apiKey || '').trim();
@@ -392,6 +445,6 @@
   root.PF = root.PF || {};
   root.PF.extract = {
     run: run, buildPrompt: buildPrompt, parseJson: parseJson, validateReply: validateReply,
-    extractScheme: extractScheme, buildSchemePrompt: buildSchemePrompt
+    extractScheme: extractScheme, practiceQuestion: practiceQuestion, buildSchemePrompt: buildSchemePrompt
   };
 })(typeof window !== 'undefined' ? window : globalThis);
