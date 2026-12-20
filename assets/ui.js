@@ -363,7 +363,13 @@
       if (failed && failed.length) {
         status(failed.length + ' of ' + state.draft.pages.length + ' pages could not be marked (' + failed[0].message + '). The rest is marked below; press the retry button to try them again.', 'err');
       } else {
-        status(wasSample ? 'Sample paper marked (pre-marked sheet, no key used).' : 'Marked.', 'ok');
+        var steps = 0;
+        (card.questions || []).forEach(function (q) { steps += (q.steps || []).length; });
+        if (!steps) {
+          status('Nothing was found on that page. If the photo is blank, too dark or too blurry, take it again with the whole sheet in frame.', 'err');
+        } else {
+          status(wasSample ? 'Sample paper marked (pre-marked sheet, no key used).' : 'Marked.', 'ok');
+        }
       }
     }
 
