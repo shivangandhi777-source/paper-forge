@@ -40,13 +40,32 @@
       '- Mark only what is visible in this image. If a question\'s answer is not in this image at all, leave that question out of your reply entirely: do not guess a box for it and do not score it. If part of an answer is visible but cut off, mark what is there and say so in the note.',
       '- Never invent steps that are not in the scheme. Every step you return must be one of the scheme\'s steps.',
       '- Judge only what the scheme asks for. If a step asks for a statement or a definition, a correct statement earns the mark; do not withhold it because the student also left out a further idea the scheme did not ask for.',
-      '- Be fair before you are strict. A step the student got right earns its marks.',
+      '- A step earns its marks only when the answer visibly contains what the scheme requires: the same result, the same statement, the same rule. A crossed-out answer is not an answer. If the writing is unclear, award only what is visibly there and say what was unclear in the note. Never award a mark on a guess: giving the student the benefit of the doubt is exactly how a wrong answer ends up scoring full marks.',
       '- 0 <= marksAwarded <= marksTotal for every step.',
       '- "concept" is the idea the step tests, in at most 4 words, lowercase: "stretching a wire", "parallel combination", "sign convention". Reuse the exact same label for every step that tests the same idea, and never name a step instead of an idea: no "substitution factor", "final answer", "equivalent resistance" or "formula". A whole question should usually produce one concept, two at most.',
       '- "box" is the rectangle around the student\'s whole answer to that question in the image, in fractions of the image width and height (0 to 1, x and y from the top-left). Be as tight as you can; it is used to draw on the photo.',
       '- "text" on each step is the student\'s own working, not your explanation.'
     ];
     return head.filter(function (l) { return l !== ''; }).join('\n');
+  }
+
+
+  /* The sample sheet is a file in the repo, not a data URL. Read it into one before the
+     call, or the model would be asked to mark a paper it was never shown. */
+  function asDataUrl(src) {
+    if (!src) return Promise.resolve('');
+    if (/^data:/i.test(src)) return Promise.resolve(src);
+    return fetch(src).then(function (r) {
+      if (!r.ok) throw new Error('That image could not be read.');
+      return r.blob();
+    }).then(function (blob) {
+      return new Promise(function (resolve, reject) {
+        var fr = new FileReader();
+        fr.onload = function () { resolve(String(fr.result)); };
+        fr.onerror = function () { reject(new Error('That image could not be read.')); };
+        fr.readAsDataURL(blob);
+      });
+    });
   }
 
   function friendlyError(status, body) {
@@ -188,9 +207,12 @@
   function run(opts) {
     var key = (opts.apiKey || '').trim();
     if (!opts.questions || !opts.questions.length) return Promise.reject(new Error('Add at least one question first.'));
+    return asDataUrl(opts.imageDataUrl).then(function (url) { return runWith(opts, key, url); });
+  }
 
+  function runWith(opts, key, imageUrl) {
     var parts = [{ text: buildPrompt(opts) }];
-    var img = opts.imageDataUrl ? dataUrlToParts(opts.imageDataUrl) : null;
+    var img = imageUrl ? dataUrlToParts(imageUrl) : null;
     if (img) parts.push({ inline_data: img });
     else parts.push({ text: 'No photo was supplied. Mark from the written answers in the scheme text only, and set every box to null.' });
 
@@ -315,7 +337,11 @@
         }).filter(function (q) { return q.text; });
       }).catch(function (err) { throw new Error(proxyError(err)); });
     }
-    var img = dataUrlToParts(opts.imageDataUrl);
+    return asDataUrl(opts.imageDataUrl).then(function (url) { return schemeWith(opts, key, url); });
+  }
+
+  function schemeWith(opts, key, imageUrl) {
+    var img = dataUrlToParts(imageUrl);
     if (!img) return Promise.reject(new Error('That page could not be read as an image.'));
 
     var model = opts.model || 'gemini-flash-lite-latest';
