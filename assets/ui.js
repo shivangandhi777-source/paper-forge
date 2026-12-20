@@ -291,6 +291,7 @@
   function markPages(list, declared, onProgress) {
     var raw = [];
     var failed = [];
+    var warnings = [];
     var chain = Promise.resolve();
     list.forEach(function (item, i) {
       chain = chain.then(function () {
@@ -309,6 +310,9 @@
             ? 'This image is page ' + (item.page + 1) + ' of ' + list.length + ' of the same answer sheet. Return only the questions whose answers are on this page.'
             : ''
         }).then(function (card) {
+          if (card.warnings && card.warnings.length) {
+            warnings.push((list.length > 1 ? 'Page ' + (item.page + 1) + ': ' : '') + card.warnings.join('; '));
+          }
           mergeInto(raw, card.questions.map(function (q) { return q; }), item.page);
         }).catch(function (err) {
           failed.push({ page: item.page, message: err.message });
@@ -316,7 +320,7 @@
         });
       });
     });
-    return chain.then(function () { return { raw: raw, failed: failed }; });
+    return chain.then(function () { return { raw: raw, failed: failed, warnings: warnings }; });
   }
 
   $('markBtn').addEventListener('click', function () {
@@ -329,7 +333,7 @@
     btn.disabled = true;
     var declared = JSON.parse(JSON.stringify(qs));
 
-    function done(card, wasSample, raw, failed) {
+    function done(card, wasSample, raw, failed, warnings) {
       var paper = {
         id: PF.store.uid('p'),
         at: new Date().toISOString(),
@@ -340,6 +344,7 @@
         raw: raw || null,
         card: card,
         sample: !!wasSample,
+        warnings: warnings || [],
         failedPages: (failed || []).map(function (f) { return f.page; })
       };
       state.papers.unshift(paper);
@@ -385,7 +390,7 @@
         status(first ? first.message : 'Nothing could be read from that sheet. Try a clearer photo.', 'err');
         return;
       }
-      done(PF.mark.normalize({ questions: out.raw }, declared), false, out.raw, out.failed);
+      done(PF.mark.normalize({ questions: out.raw }, declared), false, out.raw, out.failed, out.warnings);
     }).catch(function (err) {
       clearInterval(tick);
       btn.disabled = false;
@@ -408,6 +413,7 @@
         p.raw = mergeInto(p.raw || [], out.raw, 0);
         p.card = PF.mark.normalize({ questions: p.raw }, p.questions);
       }
+      p.warnings = (p.warnings || []).concat(out.warnings || []);
       p.failedPages = out.failed.map(function (f) { return f.page; });
       save(); renderAll();
       status(p.failedPages.length ? 'Still could not mark page ' + p.failedPages.join(', ') + '.' : 'Those pages are marked now.', p.failedPages.length ? 'err' : 'ok');
@@ -480,6 +486,12 @@
     var wrap = $('qmarks');
     wrap.innerHTML = '';
     var p = activePaper();
+    if (p.warnings && p.warnings.length) {
+      var warn = h('div', 'card warncard');
+      warn.appendChild(h('h2', null, 'Marked twice, and the two disagreed'));
+      warn.appendChild(h('p', 'hint', 'The sheet was marked again because the first reply did not add up: ' + p.warnings.join(' · ') + '. What is below is the second reply, so read these marks a little more carefully, or press Mark again.'));
+      wrap.appendChild(warn);
+    }
     p.card.questions.forEach(function (q) {
       var card = h('div', 'qcard');
       var head = h('h3');
@@ -701,6 +713,7 @@
       if (!out.raw.length) { status('Nothing could be read this time. The marks are unchanged.', 'err'); return; }
       p.raw = out.raw;
       p.card = PF.mark.normalize({ questions: out.raw }, p.questions);
+      p.warnings = out.warnings || [];
       p.failedPages = out.failed.map(function (f) { return f.page; });
       save(); renderAll();
       status('Marked again. Same paper, a second opinion.', 'ok');

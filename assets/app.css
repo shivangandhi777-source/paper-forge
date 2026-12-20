@@ -112,6 +112,10 @@ input:focus,select:focus,textarea:focus{outline:2px solid rgba(191,58,43,.25);ou
 .adjustnote{background:#f6f1e6;border-left:3px solid var(--line);padding:8px 12px;border-radius:0 8px 8px 0;margin:14px 0 4px}
 .stepmark{width:62px;padding:3px 7px;font-size:13px;text-align:right;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
 
+/* warning card */
+.warncard{border-color:#e6d3a8;background:#fdf7e6}
+.warncard h2{color:#5a4a28}
+
 /* pdf + pages */
 .filebtn{display:inline-flex;align-items:center;cursor:pointer;font-size:inherit}
 .pagenav{display:flex;align-items:center;gap:10px;margin:0 0 10px}

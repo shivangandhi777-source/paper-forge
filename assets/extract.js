@@ -81,6 +81,45 @@
    * run({imageDataUrl, questions, apiKey, model, subject, chapter})
    * Resolves to the normalised scorecard. Rejects with an Error whose message is safe to show.
    */
+  /* A deterministic check on the model's reply, before any of it reaches the scorecard.
+     Returns a list of problems; an empty list means the reply is usable. */
+  function validateReply(raw, opts) {
+    var problems = [];
+    var qs = (raw && Array.isArray(raw.questions)) ? raw.questions : [];
+    var declared = opts.questions || [];
+    if (!qs.length) {
+      return opts.partial ? [] : ['no questions were returned'];
+    }
+    var declaredByKey = {};
+    declared.forEach(function (d) { declaredByKey[root.PF.mark.keyOf(d.number)] = d; });
+
+    var seen = {};
+    qs.forEach(function (q) {
+      var k = root.PF.mark.keyOf(q.number);
+      if (seen[k]) problems.push('question ' + q.number + ' appears twice');
+      seen[k] = true;
+      if (declared.length && !declaredByKey[k]) problems.push('question ' + q.number + ' is not one of the paper\'s questions');
+    });
+
+    /* One page of a longer paper may hold only some questions; a single sheet must hold them all. */
+    if (!opts.partial && declared.length) {
+      declared.forEach(function (d) {
+        if (!seen[root.PF.mark.keyOf(d.number)]) problems.push('question ' + d.number + ' is missing');
+      });
+    }
+
+    qs.forEach(function (q) {
+      var d = declaredByKey[root.PF.mark.keyOf(q.number)];
+      if (!d || !Array.isArray(q.steps) || !q.steps.length) return;
+      var sum = q.steps.reduce(function (a, st) { return a + (Number(st.marksTotal) || 0); }, 0);
+      var worth = Number(d.marks) || 0;
+      if (worth > 0 && Math.abs(sum - worth) > 0.001) {
+        problems.push('question ' + q.number + ' splits into ' + sum + ' marks but is worth ' + worth);
+      }
+    });
+    return problems;
+  }
+
   function callApi(url, body, ctrl) {
     return fetch(url, {
       method: 'POST',
@@ -144,35 +183,56 @@
       });
     }
 
-    return attempt(body).then(function (json) {
-      clear();
-      var cand = (json.candidates || [])[0] || {};
-      var textParts = ((cand.content || {}).parts || []).filter(function (p) { return p.text; });
-      var text = textParts.map(function (p) { return p.text; }).join('');
-      if (!text) {
-        var why = (json.promptFeedback && json.promptFeedback.blockReason) || cand.finishReason || 'empty response';
-        throw new Error('The model returned nothing usable (' + why + '). Try a clearer photo.');
+    function ask(note) {
+      var b = body;
+      if (note) {
+        b = JSON.parse(JSON.stringify(body));
+        b.contents[0].parts[0].text += '\n\n' + note;
       }
-      var raw = parseJson(text);
-      if (!raw) throw new Error('The model did not return JSON. Press mark again.');
-      var card = root.PF.mark.normalize(raw, opts.partial ? null : opts.questions);
+      return attempt(b).then(function (json) {
+        var cand = (json.candidates || [])[0] || {};
+        var textParts = ((cand.content || {}).parts || []).filter(function (p) { return p.text; });
+        var text = textParts.map(function (p) { return p.text; }).join('');
+        if (!text) {
+          var why = (json.promptFeedback && json.promptFeedback.blockReason) || cand.finishReason || 'empty response';
+          throw new Error('The model returned nothing usable (' + why + '). Try a clearer photo.');
+        }
+        var raw = parseJson(text);
+        if (!raw) throw new Error('The model did not return JSON. Press mark again.');
+        return raw;
+      });
+    }
+
+    return ask('').then(function (first) {
+      var problems = validateReply(first, opts);
+      if (!problems.length) return { raw: first, problems: [] };
+      /* One retry, told exactly what was wrong. After that the reply stands, flagged. */
+      return ask('Your previous reply had these problems: ' + problems.join('; ')
+        + '. Correct them and return the whole JSON again.').then(function (second) {
+        return { raw: second, problems: validateReply(second, opts) };
+      }, function () {
+        return { raw: first, problems: problems };
+      });
+    }).then(function (out) {
+      clear();
+      var card = root.PF.mark.normalize(out.raw, opts.partial ? null : opts.questions);
       if (opts.partial) {
         card.questions = card.questions.filter(function (q) {
           return q.steps.some(function (st) { return st.verdict !== 'missing'; });
         });
         card.summary = root.PF.mark.summarize(card.questions);
-      }
-      if (!card.questions.length) {
+        card.warnings = out.problems;
         /* One page of a longer paper with nothing on it is not a failure. */
-        if (opts.partial) return card;
-        throw new Error('The model returned no questions. Check the question list and try again.');
+        if (!card.questions.length) return card;
       }
+      if (!card.questions.length) throw new Error('The model returned no questions. Check the question list and try again.');
+      card.warnings = out.problems;
       return card;
     }, function (err) {
       clear();
       if (err && err.name === 'AbortError') throw new Error('The model took longer than two minutes. Try a smaller photo, or the faster model.');
       if (err && err.status) throw new Error(friendlyError(err.status, err.body));
-      throw new Error('Could not reach Google. Check the connection and try again.');
+      throw new Error(err && err.message ? err.message : 'Could not reach Google. Check the connection and try again.');
     });
   }
 
@@ -243,7 +303,7 @@
 
   root.PF = root.PF || {};
   root.PF.extract = {
-    run: run, buildPrompt: buildPrompt, parseJson: parseJson,
+    run: run, buildPrompt: buildPrompt, parseJson: parseJson, validateReply: validateReply,
     extractScheme: extractScheme, buildSchemePrompt: buildSchemePrompt
   };
 })(typeof window !== 'undefined' ? window : globalThis);
