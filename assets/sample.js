@@ -12,6 +12,12 @@
     Q5: { x: 0.0871, y: 0.8932, w: 0.85, h: 0.0397 }
   };
 
+  /* When a real photographed sheet is in the repo, point this at it and the sample
+     becomes that photo. The generated sheet stays as the fallback, so #sample never breaks.
+     photoCard is filled in from the model's own reply on that photo. */
+  var PHOTO = null;          // e.g. 'samples/sample-photo.jpg'
+  var PHOTO_CARD = null;     // the marked card the model returned for that photo
+
   var questions = [
     {
       number: 'Q1', marks: 2,
@@ -86,8 +92,11 @@
   root.PF.sample = {
     subject: 'Physics',
     chapter: 'Current Electricity',
-    image: 'samples/sample-answer-sheet.png',
+    image: PHOTO || 'samples/sample-answer-sheet.png',
+    generated: 'samples/sample-answer-sheet.png',
+    photo: PHOTO,
+    photoCard: PHOTO_CARD,
     questions: questions,
-    card: card
+    card: PHOTO_CARD || card
   };
 })(typeof window !== 'undefined' ? window : globalThis);

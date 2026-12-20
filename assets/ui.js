@@ -150,10 +150,12 @@
     state.draft.sample = true;
     $('subject').value = s.subject;
     $('chapter').value = s.chapter;
-    setPages([s.image], 'Sample sheet');
+    setPages([s.image], s.photo ? 'Sample photo' : 'Sample sheet');
     renderQuestions();
     $('sampleNote').hidden = false;
-    status('Sample sheet loaded. Press mark: it is pre-marked, so it works with no key.', 'ok');
+    status(s.photo && !s.photoCard
+      ? 'Sample sheet loaded. Press mark: it goes through the shared service, so no key is needed.'
+      : 'Sample sheet loaded. Press mark: it is pre-marked, so it works with no key.', 'ok');
   }
   $('loadSample').addEventListener('click', loadSample);
 
@@ -363,7 +365,7 @@
     }
 
     /* The sample is pre-marked, so it answers instantly with no call at all. */
-    if (state.draft.sample && state.draft.pages.length === 1 && !key) {
+    if (state.draft.sample && !PF.sample.photo && state.draft.pages.length === 1 && !key) {
       status('Marking the sample sheet…', 'busy');
       setTimeout(function () { done(PF.mark.normalize(PF.sample.card, PF.sample.questions), true, null, null); }, 350);
       return;
@@ -481,6 +483,16 @@
 
   var LABEL = { correct: 'kept', partial: 'part', wrong: 'lost', missing: 'not seen' };
 
+  function setActive(num) {
+    if (activeQ === num) return;
+    activeQ = num;
+    Array.prototype.forEach.call(document.querySelectorAll('#qmarks .qcard'), function (c) {
+      c.classList.toggle('hl', !!num && c.dataset.q === num);
+    });
+    if (!activeCard()) return;
+    drawSheet();
+  }
+
   function renderQuestionsMarks() {
     var wrap = $('qmarks');
     wrap.innerHTML = '';
@@ -493,6 +505,11 @@
     }
     p.card.questions.forEach(function (q) {
       var card = h('div', 'qcard');
+      card.dataset.q = String(q.number);
+      card.classList.toggle('hl', activeQ && String(q.number) === String(activeQ));
+      card.addEventListener('mouseenter', function () { setActive(String(q.number)); });
+      card.addEventListener('mouseleave', function () { setActive(null); });
+      card.addEventListener('click', function () { setActive(String(q.number)); });
       var head = h('h3');
       head.appendChild(document.createTextNode(q.number));
       if (pagesOf(p).length > 1) head.appendChild(h('span', 'qpage', 'page ' + ((q.page || 0) + 1)));
@@ -539,6 +556,45 @@
       note.appendChild(h('h2', null, 'The one line'));
       note.appendChild(h('p', 'hint', p.card.notes));
       wrap.appendChild(note);
+    }
+  }
+
+  function summaryText() {
+    var p = activePaper(), s = p && p.card && p.card.summary;
+    if (!s) return '';
+    var lines = [];
+    lines.push('Paper Forge — ' + [p.subject, p.chapter].filter(Boolean).join(', '));
+    lines.push('Score: ' + fmt(s.awarded) + '/' + fmt(s.total) + ' (' + s.percent + '%)');
+    var lost = (s.slips || 0) + (s.gaps || 0);
+    if (lost) {
+      lines.push('Marks lost: ' + fmt(lost) + ' — ' + fmt(s.slips || 0) + (s.slips === 1 ? ' slip' : ' slips') + ', ' + fmt(s.gaps || 0) + (s.gaps === 1 ? ' concept gap' : ' concept gaps'));
+      var top = s.concepts[0];
+      if (top) lines.push('Fix first: ' + top.name + ' (' + fmt(top.lost) + ' marks)');
+      var next = s.concepts[1];
+      if (next) lines.push('Then: ' + next.name + ' (' + fmt(next.lost) + ' marks)');
+    } else {
+      lines.push('No marks lost.');
+    }
+    lines.push('Plan: ' + (lastPlan ? lastPlan.days.length + ' sittings over ' + lastPlan.horizon + ' days, ' + lastPlan.totalMinutes + ' minutes' : 'not built yet'));
+    return lines.join('\n');
+  }
+
+  function copySummary() {
+    var text = summaryText();
+    var note = $('copyNote');
+    function ok() { note.hidden = false; setTimeout(function () { note.hidden = true; }, 2600); }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(ok, fallback);
+    } else { fallback(); }
+    function fallback() {
+      var ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); ok(); } catch (e) { /* nothing else to do */ }
+      ta.remove();
     }
   }
 
@@ -619,6 +675,7 @@
   }
 
   var hitBoxes = [];
+  var activeQ = null;
 
   function redPen(ctx, W, H, card, page) {
     hitBoxes = [];
@@ -636,12 +693,19 @@
       var lost = Math.round((q.marksTotal - q.marksAwarded) * 10) / 10;
       hitBoxes.push({ x: x, y: y, w: w, h: hh, q: q, lost: lost });
 
+      var on = activeQ && String(q.number) === String(activeQ);
       ctx.save();
       ctx.translate(x + w / 2, y + hh / 2);
       ctx.rotate(-0.006);
       roundRect(ctx, -w / 2, -hh / 2, w, hh, 10 * unit);
+      if (on) {
+        ctx.fillStyle = 'rgba(191,58,43,0.10)';
+        ctx.fill();
+        ctx.lineWidth = Math.max(3, 4.4 * unit);
+      }
       ctx.stroke();
       ctx.restore();
+      ctx.lineWidth = Math.max(1.6, 2 * unit);
 
       var fs = Math.round(21 * unit);
       ctx.font = 'italic 600 ' + fs + 'px "Segoe Script","Bradley Hand","Comic Sans MS",cursive';
@@ -712,6 +776,7 @@
     return lines.join('\n');
   }
 
+  $('copySummary').addEventListener('click', copySummary);
   $('printPlan').addEventListener('click', function () { window.print(); });
   $('savePlan').addEventListener('click', function () {
     var md = planMarkdown();
@@ -755,7 +820,8 @@
       if (px >= b.x && px <= b.x + b.w && py >= b.y && py <= b.y + b.h) { hit = b; break; }
     }
     var tip = $('boxTip');
-    if (!hit) { tip.hidden = true; return; }
+    if (!hit) { tip.hidden = true; setActive(null); return; }
+    setActive(String(hit.q.number));
     var r = reasonFor(hit.q, hit.lost);
     tip.innerHTML = '';
     var h = document.createElement('b');

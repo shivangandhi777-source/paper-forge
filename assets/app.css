@@ -257,3 +257,6 @@ footer{max-width:900px;margin:0 auto;padding:0 clamp(16px,4vw,48px) 48px;color:v
 .slipkey{display:inline-block;width:9px;height:9px;border-radius:2px;margin:0 5px 0 10px;vertical-align:middle}
 .slipkey.sl{background:#e0a33e}
 .slipkey.gp{background:#bf3a2b}
+
+/* the linked card, when its box is under the cursor */
+.qcard.hl{border-color:var(--red);box-shadow:0 0 0 3px rgba(191,58,43,.12)}
