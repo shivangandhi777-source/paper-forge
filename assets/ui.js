@@ -557,10 +557,12 @@
     var line = $('slipLine');
     line.innerHTML = '';
     line.appendChild(document.createTextNode(bits.join('')));
+    line.appendChild(document.createTextNode(' · '));
     var k1 = document.createElement('span'); k1.className = 'slipkey sl'; line.appendChild(k1);
-    line.appendChild(document.createTextNode('slip: a habit, fix it'));
+    line.appendChild(document.createTextNode('a slip is a habit, fix it'));
+    line.appendChild(document.createTextNode(' · '));
     var k2 = document.createElement('span'); k2.className = 'slipkey gp'; line.appendChild(k2);
-    line.appendChild(document.createTextNode('gap: relearn it'));
+    line.appendChild(document.createTextNode('a gap means relearn it'));
   }
 
   function renderConcepts() {
