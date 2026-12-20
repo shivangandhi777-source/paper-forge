@@ -123,7 +123,7 @@ What leaves the browser, and only when you press Mark or import a question paper
 | The page image (JPEG or PNG, one per page marked) | Mark |
 | The question text you typed, with its marks and its marking scheme | Mark |
 | Subject and chapter, if you filled them in | Mark |
-| The page note ("page 2 of 3") | Mark, for a PDF |
+| The page note ("page 2 of 3"), and on a retry a short note of what was wrong with the last reply | Mark, for a PDF |
 | The image of the question paper | Question paper import |
 
 Where it goes: Google's Gemini API. With no key the request goes through the shared service, which holds one key and keeps nothing; with your own key it goes straight from this browser to `generativelanguage.googleapis.com`. That is the whole outbound traffic. No analytics, no fonts from a CDN, no third-party scripts beyond the vendored PDF reader.
