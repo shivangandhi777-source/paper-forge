@@ -8,7 +8,7 @@ Writes samples/sample-answer-sheet.png and assets/sample.js.
 import json, random, textwrap
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 
-W, H = 1240, 1200
+W, H = 1240, 1460
 MARGIN = 88
 INK = (32, 30, 28)
 BLUE = (26, 42, 108)
@@ -31,7 +31,7 @@ d.line([(MARGIN - 12, 250), (MARGIN - 12, H - 40)], fill=(232, 200, 200), width=
 
 # header
 head = "UNIT TEST  —  PHYSICS (CLASS 12)"
-sub = "Chapter 3: Current Electricity      Maximum marks 10      Time allowed 30 minutes"
+sub = "Chapter 3: Current Electricity      Maximum marks 11      Time allowed 30 minutes"
 f1 = ImageFont.truetype(F_PRINT, 34)
 f2 = ImageFont.truetype(F_PRINT_R, 21)
 w1 = d.textbbox((0, 0), head, font=f1)[2]
@@ -124,6 +124,9 @@ QUESTIONS = [
          lines=["At a junction the total current entering is equal to the",
                 "total current leaving it.  Sum I(in) = Sum I(out)",
                 {"t": "sign convention ... ", "size": 25}]),
+    dict(number="Q5", marks=1,
+         text="A resistor of 5 ohm carries a current of 2 A. Find the potential difference across it.",
+         lines=["V = I R = 5 x 2 = 10"]),
 ]
 
 fq = ImageFont.truetype(F_PRINT, 24)
