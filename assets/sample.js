@@ -1,0 +1,81 @@
+/* Paper Forge — the sample paper.
+   Synthetic sheet, made for this repo (tools/gen_sample.py), so the whole flow
+   runs with no key. The rectangles are measured off the page, not guessed. */
+(function (root) {
+  'use strict';
+
+  var BOXES = {
+    Q1: { x: 0.0871, y: 0.2867, w: 0.85, h: 0.1217 },
+    Q2: { x: 0.0871, y: 0.505, w: 0.85, h: 0.085 },
+    Q3: { x: 0.0871, y: 0.6867, w: 0.85, h: 0.0483 },
+    Q4: { x: 0.0871, y: 0.8033, w: 0.85, h: 0.1217 }
+  };
+
+  var questions = [
+    {
+      number: 'Q1', marks: 2,
+      text: "State Ohm's law and write its mathematical form.",
+      scheme: '1 mark: statement, including constant temperature. 1 mark: V = IR.'
+    },
+    {
+      number: 'Q2', marks: 3,
+      text: 'A wire of resistance 12 ohm is stretched uniformly to three times its original length. Find its new resistance.',
+      scheme: '1 mark: volume constant, so R is proportional to L squared. 1 mark: substitution, factor of 9. 1 mark: answer, 108 ohm.'
+    },
+    {
+      number: 'Q3', marks: 2,
+      text: 'Two resistors of 4 ohm and 6 ohm are connected in parallel. Find their equivalent resistance.',
+      scheme: '1 mark: 1/R = 1/4 + 1/6. 1 mark: answer, 2.4 ohm.'
+    },
+    {
+      number: 'Q4', marks: 3,
+      text: "State Kirchhoff's junction rule and write it in mathematical form.",
+      scheme: '1 mark: statement, charge conservation at a junction. 1 mark: sum of currents in equals sum out. 1 mark: sign convention stated as a sum equal to zero.'
+    }
+  ];
+
+  var card = {
+    notes: 'Q1 is clean. Q2 and Q3 are the same mistake twice: the right rule for a different circuit. Q4 lost half a mark on the sign convention.',
+    questions: [
+      {
+        number: 'Q1', box: BOXES.Q1,
+        steps: [
+          { label: 'Statement', text: 'At constant temperature the current through a conductor is directly proportional to the p.d. across it.', verdict: 'correct', marksAwarded: 1, marksTotal: 1, concept: "ohm's law", note: 'Complete, and the constant-temperature condition is there.' },
+          { label: 'Form', text: 'V = I R', verdict: 'correct', marksAwarded: 1, marksTotal: 1, concept: "ohm's law", note: 'Correct form.' }
+        ]
+      },
+      {
+        number: 'Q2', box: BOXES.Q2,
+        steps: [
+          { label: 'Relation', text: 'Says volume stays the same, so R is proportional to L.', verdict: 'partial', marksAwarded: 0.5, marksTotal: 1, concept: 'stretching a wire', note: 'Knows the volume matters, but with volume fixed R goes as L squared, not L.' },
+          { label: 'Substitution', text: 'New R = 12 x 3', verdict: 'wrong', marksAwarded: 0, marksTotal: 1, concept: 'stretching a wire', note: 'The factor is 9, not 3.' },
+          { label: 'Answer', text: '36 ohm', verdict: 'wrong', marksAwarded: 0, marksTotal: 1, concept: 'stretching a wire', note: 'Follows from the wrong factor. 108 ohm was the mark.' }
+        ]
+      },
+      {
+        number: 'Q3', box: BOXES.Q3,
+        steps: [
+          { label: 'Method', text: 'Adds the two resistances: 4 + 6.', verdict: 'wrong', marksAwarded: 0, marksTotal: 1, concept: 'parallel combination', note: 'That is the series rule, used on a parallel circuit.' },
+          { label: 'Answer', text: '10 ohm', verdict: 'wrong', marksAwarded: 0, marksTotal: 1, concept: 'parallel combination', note: 'Right addition, wrong circuit: 1/R = 1/4 + 1/6 gives 2.4 ohm.' }
+        ]
+      },
+      {
+        number: 'Q4', box: BOXES.Q4,
+        steps: [
+          { label: 'Statement', text: 'Total current entering a junction equals the total current leaving it.', verdict: 'correct', marksAwarded: 1, marksTotal: 1, concept: "kirchhoff's junction rule", note: 'Correct, and it names the conservation idea.' },
+          { label: 'Form', text: 'Sum I(in) = Sum I(out)', verdict: 'correct', marksAwarded: 1, marksTotal: 1, concept: "kirchhoff's junction rule", note: 'Correct form.' },
+          { label: 'Sign convention', text: 'Takes entering as positive.', verdict: 'partial', marksAwarded: 0.5, marksTotal: 1, concept: 'sign convention', note: 'The idea is right, but the convention belongs in an equation equal to zero: say which sign entering carries in that sum.' }
+        ]
+      }
+    ]
+  };
+
+  root.PF = root.PF || {};
+  root.PF.sample = {
+    subject: 'Physics',
+    chapter: 'Current Electricity',
+    image: 'samples/sample-answer-sheet.png',
+    questions: questions,
+    card: card
+  };
+})(typeof window !== 'undefined' ? window : globalThis);
