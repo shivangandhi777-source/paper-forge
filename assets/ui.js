@@ -450,6 +450,7 @@
     $('scoreLine').textContent = bits.join(' · ');
     $('scoreWork').textContent = p.card.questions.map(function (q) { return fmt(q.marksAwarded); }).join(' + ')
       + ' = ' + fmt(s.awarded) + ' of ' + fmt(s.total) + '. ';
+    renderSlipBar(s);
 
     var retry = $('retryBtn');
     if (p.failedPages && p.failedPages.length) {
@@ -539,6 +540,27 @@
       note.appendChild(h('p', 'hint', p.card.notes));
       wrap.appendChild(note);
     }
+  }
+
+  function renderSlipBar(sum) {
+    var wrap = $('slipWrap');
+    var lost = (sum.slips || 0) + (sum.gaps || 0);
+    if (!lost) { wrap.hidden = true; return; }
+    wrap.hidden = false;
+    var pctSlip = Math.round(((sum.slips || 0) / lost) * 100);
+    $('slipPart').style.width = pctSlip + '%';
+    $('gapPart').style.width = (100 - pctSlip) + '%';
+    var bits = [];
+    bits.push(fmt(lost) + (lost === 1 ? ' mark lost' : ' marks lost') + ': ');
+    bits.push(fmt(sum.slips || 0) + (sum.slips === 1 ? ' slip' : ' slips'));
+    bits.push(', ' + fmt(sum.gaps || 0) + (sum.gaps === 1 ? ' concept gap' : ' concept gaps'));
+    var line = $('slipLine');
+    line.innerHTML = '';
+    line.appendChild(document.createTextNode(bits.join('')));
+    var k1 = document.createElement('span'); k1.className = 'slipkey sl'; line.appendChild(k1);
+    line.appendChild(document.createTextNode('slip: a habit, fix it'));
+    var k2 = document.createElement('span'); k2.className = 'slipkey gp'; line.appendChild(k2);
+    line.appendChild(document.createTextNode('gap: relearn it'));
   }
 
   function renderConcepts() {
@@ -668,15 +690,21 @@
     });
     lines.push('');
     lines.push('## Error log');
+    var all = [];
     card.questions.forEach(function (q) {
-      var lost = q.steps.filter(function (s) { return s.verdict !== 'correct'; });
-      if (!lost.length) return;
-      lines.push('');
-      lines.push('### ' + q.number + ' — ' + q.marksAwarded + '/' + q.marksTotal + ' · ' + String(q.text).slice(0, 160));
-      lost.forEach(function (s) {
-        lines.push('- ' + s.label + ' (' + s.marksAwarded + '/' + s.marksTotal + ', ' + s.concept + '): ' + (s.note || s.text || ''));
-      });
+      q.steps.forEach(function (s) { if (s.verdict !== 'correct') all.push({ q: q, s: s }); });
     });
+    function group(title, kind) {
+      var rows = all.filter(function (r) { return (kind === 'slip') === (r.s.kind === 'slip'); });
+      if (!rows.length) return;
+      lines.push('');
+      lines.push('### ' + title);
+      rows.forEach(function (r) {
+        lines.push('- **' + r.q.number + ' ' + r.s.label + '** (' + r.s.marksAwarded + '/' + r.s.marksTotal + ', ' + r.s.concept + '): ' + (r.s.note || r.s.text || ''));
+      });
+    }
+    group('Slips — habits to fix', 'slip');
+    group('Gaps — relearn these', 'gap');
     lines.push('');
     lines.push('— Paper Forge, made in the browser. Nothing here left it except the page image.');
     return lines.join('\n');

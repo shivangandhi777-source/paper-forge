@@ -40,31 +40,31 @@
       {
         number: 'Q1', box: BOXES.Q1,
         steps: [
-          { label: 'Statement', text: 'At constant temperature the current through a conductor is directly proportional to the p.d. across it.', verdict: 'correct', marksAwarded: 1, marksTotal: 1, concept: "ohm's law", note: 'Complete, and the constant-temperature condition is there.' },
-          { label: 'Form', text: 'V = I R', verdict: 'correct', marksAwarded: 1, marksTotal: 1, concept: "ohm's law", note: 'Correct form.' }
+          { label: 'Statement', text: 'At constant temperature the current through a conductor is directly proportional to the p.d. across it.', verdict: 'correct', marksAwarded: 1, marksTotal: 1, kind: 'gap', concept: "ohm's law", note: 'Complete, and the constant-temperature condition is there.' },
+          { label: 'Form', text: 'V = I R', verdict: 'correct', marksAwarded: 1, marksTotal: 1, kind: 'gap', concept: "ohm's law", note: 'Correct form.' }
         ]
       },
       {
         number: 'Q2', box: BOXES.Q2,
         steps: [
-          { label: 'Relation', text: 'Says volume stays the same, so R is proportional to L.', verdict: 'partial', marksAwarded: 0.5, marksTotal: 1, concept: 'stretching a wire', note: 'Knows the volume matters, but with volume fixed R goes as L squared, not L.' },
-          { label: 'Substitution', text: 'New R = 12 x 3', verdict: 'wrong', marksAwarded: 0, marksTotal: 1, concept: 'stretching a wire', note: 'The factor is 9, not 3.' },
-          { label: 'Answer', text: '36 ohm', verdict: 'wrong', marksAwarded: 0, marksTotal: 1, concept: 'stretching a wire', note: 'Follows from the wrong factor. 108 ohm was the mark.' }
+          { label: 'Relation', text: 'Says volume stays the same, so R is proportional to L.', verdict: 'partial', marksAwarded: 0.5, marksTotal: 1, kind: 'gap', concept: 'stretching a wire', note: 'Knows the volume matters, but with volume fixed R goes as L squared, not L.' },
+          { label: 'Substitution', text: 'New R = 12 x 3', verdict: 'wrong', marksAwarded: 0, marksTotal: 1, kind: 'gap', concept: 'stretching a wire', note: 'The factor is 9, not 3.' },
+          { label: 'Answer', text: '36 ohm', verdict: 'wrong', marksAwarded: 0, marksTotal: 1, kind: 'gap', concept: 'stretching a wire', note: 'Follows from the wrong factor. 108 ohm was the mark.' }
         ]
       },
       {
         number: 'Q3', box: BOXES.Q3,
         steps: [
-          { label: 'Method', text: 'Adds the two resistances: 4 + 6.', verdict: 'wrong', marksAwarded: 0, marksTotal: 1, concept: 'parallel combination', note: 'That is the series rule, used on a parallel circuit.' },
-          { label: 'Answer', text: '10 ohm', verdict: 'wrong', marksAwarded: 0, marksTotal: 1, concept: 'parallel combination', note: 'Right addition, wrong circuit: 1/R = 1/4 + 1/6 gives 2.4 ohm.' }
+          { label: 'Method', text: 'Adds the two resistances: 4 + 6.', verdict: 'wrong', marksAwarded: 0, marksTotal: 1, kind: 'gap', concept: 'parallel combination', note: 'That is the series rule, used on a parallel circuit.' },
+          { label: 'Answer', text: '10 ohm', verdict: 'wrong', marksAwarded: 0, marksTotal: 1, kind: 'gap', concept: 'parallel combination', note: 'Right addition, wrong circuit: 1/R = 1/4 + 1/6 gives 2.4 ohm.' }
         ]
       },
       {
         number: 'Q4', box: BOXES.Q4,
         steps: [
-          { label: 'Statement', text: 'Total current entering a junction equals the total current leaving it.', verdict: 'correct', marksAwarded: 1, marksTotal: 1, concept: "kirchhoff's junction rule", note: 'Correct, and it names the conservation idea.' },
-          { label: 'Form', text: 'Sum I(in) = Sum I(out)', verdict: 'correct', marksAwarded: 1, marksTotal: 1, concept: "kirchhoff's junction rule", note: 'Correct form.' },
-          { label: 'Sign convention', text: 'Takes entering as positive.', verdict: 'partial', marksAwarded: 0.5, marksTotal: 1, concept: 'sign convention', note: 'The idea is right, but the convention belongs in an equation equal to zero: say which sign entering carries in that sum.' }
+          { label: 'Statement', text: 'Total current entering a junction equals the total current leaving it.', verdict: 'correct', marksAwarded: 1, marksTotal: 1, kind: 'gap', concept: "kirchhoff's junction rule", note: 'Correct, and it names the conservation idea.' },
+          { label: 'Form', text: 'Sum I(in) = Sum I(out)', verdict: 'correct', marksAwarded: 1, marksTotal: 1, kind: 'slip', concept: "kirchhoff's junction rule", note: 'Correct form.' },
+          { label: 'Sign convention', text: 'Takes entering as positive.', verdict: 'partial', marksAwarded: 0.5, marksTotal: 1, kind: 'slip', concept: 'sign convention', note: 'The idea is right, but the convention belongs in an equation equal to zero: say which sign entering carries in that sum.' }
         ]
       }
     ]

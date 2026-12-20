@@ -140,13 +140,15 @@
   }
 
   function summarize(questions) {
-    var awarded = 0, total = 0, map = {};
+    var awarded = 0, total = 0, map = {}, slipLost = 0, gapLost = 0;
     questions.forEach(function (q) {
       awarded += q.marksAwarded;
       total += q.marksTotal;
       q.steps.forEach(function (s) {
+        var gone = Math.max(0, s.marksTotal - s.marksAwarded);
+        if (s.kind === 'slip') slipLost += gone; else gapLost += gone;
         var c = map[s.concept] || (map[s.concept] = { name: s.concept, lost: 0, total: 0, questions: [] });
-        c.lost += Math.max(0, s.marksTotal - s.marksAwarded);
+        c.lost += gone;
         c.total += s.marksTotal;
         if (c.questions.indexOf(q.number) < 0) c.questions.push(q.number);
       });
@@ -167,6 +169,9 @@
       awarded: round1(awarded),
       total: round1(total),
       percent: total > 0 ? Math.round((awarded / total) * 100) : 0,
+      lost: round1(slipLost + gapLost),
+      slips: round1(slipLost),
+      gaps: round1(gapLost),
       concepts: concepts
     };
   }

@@ -247,3 +247,13 @@ footer{max-width:900px;margin:0 auto;padding:0 clamp(16px,4vw,48px) 48px;color:v
 .how h2{font-size:20px;margin:0}
 .how h3{font-size:15px;margin:18px 0 4px}
 .how p{margin:0 0 6px;color:var(--ink-2);font-size:14.5px;line-height:1.55}
+
+/* slips vs gaps */
+.slipwrap{margin-top:12px}
+.slipbar{display:flex;height:10px;border-radius:99px;overflow:hidden;background:#2a2723}
+.slipbar .sl{background:#e0a33e}
+.slipbar .gp{background:#bf3a2b}
+.slipwrap .hint{margin:7px 0 0;color:#c9c0b4}
+.slipkey{display:inline-block;width:9px;height:9px;border-radius:2px;margin:0 5px 0 10px;vertical-align:middle}
+.slipkey.sl{background:#e0a33e}
+.slipkey.gp{background:#bf3a2b}
