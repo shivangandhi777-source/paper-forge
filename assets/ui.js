@@ -4,6 +4,7 @@
 
   var PF = root.PF;
   var state = PF.store.load();
+  PF.state = state;
   if (!state.draft) state.draft = blankDraft();
   if (!state.draft.pages) state.draft.pages = [];
   if (!state.draft.questions || !state.draft.questions.length) state.draft.questions = [blankQ('Q1')];
@@ -35,7 +36,7 @@
 
   /* ---------- tabs ---------- */
   function show(tab) {
-    ['paper', 'marks', 'patch'].forEach(function (t) {
+    ['paper', 'marks', 'patch', 'practice'].forEach(function (t) {
       var sec = $('tab-' + t);
       if (sec) sec.hidden = (t !== tab);
     });
@@ -45,6 +46,7 @@
       b.setAttribute('aria-selected', on ? 'true' : 'false');
     });
     if (tab === 'patch') { state.patchSeen = true; save(); stages(); }
+    if (tab === 'practice') { PF.quiz.render(state.papers); PF.quiz.reset(); }
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
   document.addEventListener('click', function (e) {
@@ -423,6 +425,7 @@
     $('patchEmpty').hidden = !!card;
     $('patchBody').hidden = !card;
     stages();
+    PF.quiz.render(state.papers);
     if (!card) return;
     renderScore();
     renderPageNav();
@@ -719,6 +722,7 @@
   });
 
   /* ---------- start ---------- */
+  PF.quiz.wire();
   $('subject').value = state.draft.subject || '';
   $('chapter').value = state.draft.chapter || '';
   if (state.draft.pages && state.draft.pages.length) {

@@ -41,6 +41,8 @@ Marking is a model call, and a model call costs money. The shared service holds 
 
 Thirty an hour is far more than a person reaches by hand; it exists to stop a script. Six hundred a day is roughly five days of remote judging spread across many judges. The counters sit in the function's memory, so on a serverless host they are per instance: a strong speed bump, not a hard wall. The hard ceiling on spend is the Google Cloud project behind the key, which has no billing attached and so cannot spend anything.
 
+The shared service runs on Vercel's free Hobby plan, which is meant for non-commercial projects: selling this would need a paid plan or a different host.
+
 When the service is busy, the app does not say "rate limited". It says the free service is busy, offers the one-click sample sheet so the app can still be seen working, and offers your own key.
 
 ## What goes in
@@ -67,6 +69,7 @@ No links and no video: they add failure modes and buy nothing here.
 - **A validator between the model and the scorecard.** Before a reply reaches the page, the app checks it: a question number twice, a number the paper does not have, a question missing from a single sheet, or a step split that does not add up to the question's marks. Any of those and the page is marked once more, with the model told exactly what was wrong. If the second reply still disagrees, the result is shown with a plain note saying the page was marked twice and did not agree. The model proposes; the app checks the proposal before anyone sees it.
 - **You can disagree with a mark.** Each step's mark is an input. Change it and the verdict, the totals, the red pen and the patch all follow your number. The wording is what an examiner would likely give, never a verdict on you.
 - **The patch ladder**, built from the loss rather than a generic timetable, at 1, 3, 7, 14 or 30 days. A short runway is triage: only the biggest losses get a slot.
+- **Practice**, on the same lost sub-topics: a timed second attempt at the questions that cost you marks, filtered by subject, chapter or sub-topic, checked against the same scheme. The clock is the exam's own, a minute and a half a mark. No model call, because the questions and the scheme are already on the paper.
 - **Pages stay pages.** On a PDF, each question carries the page it was found on, the red pen draws only on that page, and a page with nothing on it is not an error.
 - **Sub-topic naming.** Every step is tagged with the idea it tests (`stretching a wire`, `parallel combination`, `sign convention`), which is what makes both the patch and the quiz possible.
 
@@ -114,7 +117,7 @@ The generator measures the rectangle around each answer, so the red pen on the s
 
 ## What is built, and what is next
 
-Built: the paper, the marking, the scorecard, the red pen, the patch ladder, and a way to overrule any mark.
+Built: the paper, the marking, the scorecard, the red pen, the patch ladder, timed practice on the gaps, and a way to overrule any mark.
 
 Next: a solo timed quiz drawn from the sub-topics you lost marks on, filterable by subject, chapter or topic. It is the last step of the same workflow: photo, marks, what to fix, then practise it.
 

@@ -22,7 +22,7 @@
     <button role="tab" data-tab="paper" class="on" aria-selected="true">Paper</button>
     <button role="tab" data-tab="marks" aria-selected="false">Marks</button>
     <button role="tab" data-tab="patch" aria-selected="false">Patch</button>
-    <button role="tab" data-tab="practice" aria-selected="false" disabled title="Built this week">Practice</button>
+    <button role="tab" data-tab="practice" aria-selected="false">Practice</button>
   </nav>
 </header>
 
@@ -154,11 +154,80 @@
     <div id="patchBody" hidden>
       <div class="card">
         <h2>How long have you got?</h2>
+        <p class="sub">What this makes: a dated plan for the marks you lost, one sitting a day, each one a short task on one sub-topic.</p>
         <p class="hint">Same gaps, different runway. A short runway is triage: the biggest losses first, nothing else.</p>
         <div class="horizons" id="horizons"></div>
         <p class="hint small" id="patchLine"></p>
       </div>
       <div id="patchDays"></div>
+    </div>
+  </section>
+
+  <!-- PRACTICE -->
+  <section id="tab-practice" class="tab" hidden>
+    <div class="card" id="practiceEmpty">
+      <h2>Nothing to practise yet</h2>
+      <p class="hint">Practice is built from the sub-topics you lost marks on. Mark a paper first.</p>
+      <button class="primary" data-goto="paper">Go to the paper</button>
+    </div>
+
+    <div id="practiceBody" hidden>
+      <div class="card" id="practiceSetup">
+        <h2>Timed practice on what you lost</h2>
+        <p class="sub">What this makes: a timed set of the questions you lost marks on, filtered to one subject, chapter or sub-topic, then checked against the scheme you were marked with.</p>
+        <p class="hint">No new questions and no model call: it re-runs the questions that cost you marks, under the exam's own clock, so the second attempt is honest.</p>
+        <div class="filters">
+          <label class="field">Subject <select id="pfSubject"><option value="">Any subject</option></select></label>
+          <label class="field">Chapter <select id="pfChapter"><option value="">Any chapter</option></select></label>
+          <label class="field">Sub-topic <select id="pfTopic"><option value="">Any sub-topic</option></select></label>
+        </div>
+        <p class="hint small" id="pfLine"></p>
+        <div class="row wrap">
+          <button class="primary" id="pfStart">Start a timed set</button>
+          <span class="hint small" id="pfWarn" hidden></span>
+        </div>
+      </div>
+
+      <div id="practiceRun" hidden>
+        <div class="card">
+          <div class="cardhead">
+            <h2 id="pfStep">Question 1</h2>
+            <span class="clock" id="pfClock">0:00</span>
+          </div>
+          <div class="qtext" id="pfQuestion"></div>
+          <div class="pfmeta" id="pfMeta"></div>
+          <div class="row wrap">
+            <button class="primary" id="pfNext">Next question</button>
+            <button class="ghost" id="pfStop">Stop the set</button>
+          </div>
+          <p class="hint small">Do it on paper. The clock is 1.5 minutes per mark, the way the exam times it.</p>
+        </div>
+      </div>
+
+      <div id="practiceCheck" hidden>
+        <div class="card">
+          <h2>Check it against the scheme</h2>
+          <p class="hint">Tick each step you actually got. This is the examiner's split, so a tick means the same thing here as it did on the paper.</p>
+          <div id="pfCheckList"></div>
+          <p class="hint small" id="pfCheckLine"></p>
+          <div class="row wrap">
+            <button class="primary" id="pfFinish">Finish</button>
+            <button class="ghost" id="pfCancel">Cancel the set</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="practiceDone" hidden>
+        <div class="card">
+          <h2>Set done</h2>
+          <p class="hint" id="pfResult"></p>
+          <div id="pfLeft"></div>
+          <div class="row wrap">
+            <button class="primary" data-goto="patch">Back to the patch</button>
+            <button class="ghost" id="pfAgain">Another set</button>
+          </div>
+        </div>
+      </div>
     </div>
   </section>
 
@@ -172,6 +241,7 @@
 <script src="assets/store.js"></script>
 <script src="assets/mark.js"></script>
 <script src="assets/patch.js"></script>
+<script src="assets/quiz.js"></script>
 <script src="assets/pdf.js"></script>
 <script src="assets/extract.js"></script>
 <script src="assets/sample.js"></script>

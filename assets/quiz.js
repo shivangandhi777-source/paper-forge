@@ -1,0 +1,250 @@
+/* Paper Forge — practice. A timed second attempt at the questions that cost marks,
+   filtered by subject, chapter or sub-topic, then checked against the same scheme.
+   No model call: the questions and the scheme are already in the paper. */
+(function (root) {
+  'use strict';
+
+  var MAX_ITEMS = 5;
+  var SEC_PER_MARK = 90;   /* the exam's own pace: 1.5 minutes a mark */
+
+  var run = null;          /* {items, index, left, timer} */
+
+  function $(id) { return document.getElementById(id); }
+  function uniq(list) {
+    var seen = {}, out = [];
+    list.forEach(function (v) { if (v && !seen[v]) { seen[v] = 1; out.push(v); } });
+    return out;
+  }
+  function round1(n) { return Math.round(n * 10) / 10; }
+  function mmss(sec) {
+    sec = Math.max(0, Math.round(sec));
+    return Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0');
+  }
+
+  /* Every question that lost a mark, across every paper marked in this browser. */
+  function itemsFrom(papers) {
+    var out = [];
+    (papers || []).forEach(function (p) {
+      var card = p.card;
+      if (!card || !Array.isArray(card.questions)) return;
+      card.questions.forEach(function (q) {
+        var steps = Array.isArray(q.steps) ? q.steps : [];
+        var lostSteps = steps.filter(function (s) { return s.marksTotal > s.marksAwarded; });
+        if (!lostSteps.length) return;
+        out.push({
+          paperId: p.id,
+          subject: String(p.subject || '').trim(),
+          chapter: String(p.chapter || '').trim(),
+          number: q.number,
+          text: q.text || '',
+          marksTotal: q.marksTotal || 0,
+          lost: round1(lostSteps.reduce(function (a, s) { return a + (s.marksTotal - s.marksAwarded); }, 0)),
+          topics: uniq(lostSteps.map(function (s) { return s.concept; })),
+          steps: steps
+        });
+      });
+    });
+    return out.sort(function (a, b) { return b.lost - a.lost; });
+  }
+
+  function fillSelect(sel, values, anyLabel) {
+    var keep = sel.value;
+    sel.innerHTML = '';
+    var o = document.createElement('option');
+    o.value = ''; o.textContent = anyLabel;
+    sel.appendChild(o);
+    values.forEach(function (v) {
+      var op = document.createElement('option');
+      op.value = v; op.textContent = v;
+      sel.appendChild(op);
+    });
+    sel.value = values.indexOf(keep) >= 0 ? keep : '';
+  }
+
+  function filtered(items) {
+    var s = $('pfSubject').value, c = $('pfChapter').value, t = $('pfTopic').value;
+    return items.filter(function (it) {
+      if (s && it.subject !== s) return false;
+      if (c && it.chapter !== c) return false;
+      if (t && it.topics.indexOf(t) < 0) return false;
+      return true;
+    });
+  }
+
+  function render(papers) {
+    var items = itemsFrom(papers);
+    $('practiceEmpty').hidden = items.length > 0;
+    $('practiceBody').hidden = items.length === 0;
+    if (!items.length) return;
+
+    fillSelect($('pfSubject'), uniq(items.map(function (i) { return i.subject; })).sort(), 'Any subject');
+    var s = $('pfSubject').value;
+    var chapterPool = items.filter(function (i) { return !s || i.subject === s; });
+    fillSelect($('pfChapter'), uniq(chapterPool.map(function (i) { return i.chapter; })).sort(), 'Any chapter');
+    var c = $('pfChapter').value;
+    var topicPool = chapterPool.filter(function (i) { return !c || i.chapter === c; });
+    fillSelect($('pfTopic'), uniq([].concat.apply([], topicPool.map(function (i) { return i.topics; }))).sort(), 'Any sub-topic');
+
+    var pool = filtered(items);
+    var marks = pool.reduce(function (a, i) { return a + i.lost; }, 0);
+    $('pfLine').textContent = pool.length
+      ? pool.length + (pool.length === 1 ? ' question' : ' questions') + ' in this filter, ' + round1(marks) + ' marks lost across them. A set takes up to ' + MAX_ITEMS + '.'
+      : 'Nothing matches that filter. Widen it.';
+    $('pfStart').disabled = pool.length === 0;
+    $('pfWarn').hidden = true;
+  }
+
+  function stopTimer() {
+    if (run && run.timer) { clearInterval(run.timer); run.timer = null; }
+  }
+
+  function showPhase(which) {
+    $('practiceSetup').hidden = which !== 'setup';
+    $('practiceRun').hidden = which !== 'run';
+    $('practiceCheck').hidden = which !== 'check';
+    $('practiceDone').hidden = which !== 'done';
+  }
+
+  function paintQuestion() {
+    var it = run.items[run.index];
+    $('pfStep').textContent = 'Question ' + (run.index + 1) + ' of ' + run.items.length;
+    $('pfQuestion').textContent = it.number + '. ' + it.text;
+    $('pfMeta').innerHTML = '';
+    var bits = [];
+    if (it.subject) bits.push(it.subject);
+    if (it.chapter) bits.push(it.chapter);
+    if (it.topics.length) bits.push(it.topics.join(' · '));
+    bits.push(round1(it.marksTotal) + ' marks');
+    $('pfMeta').textContent = bits.join('  ·  ');
+    $('pfClock').textContent = mmss(run.left);
+    $('pfClock').classList.toggle('low', run.left <= 30);
+    $('pfNext').textContent = run.index + 1 === run.items.length ? 'Finish the set' : 'Next question';
+  }
+
+  function tick() {
+    run.left -= 1;
+    if (run.left <= 0) { advance(); return; }
+    $('pfClock').textContent = mmss(run.left);
+    $('pfClock').classList.toggle('low', run.left <= 30);
+  }
+
+  function advance() {
+    stopTimer();
+    if (run.index + 1 >= run.items.length) { toCheck(); return; }
+    run.index += 1;
+    run.left = Math.round(run.items[run.index].marksTotal * SEC_PER_MARK);
+    paintQuestion();
+    run.timer = setInterval(tick, 1000);
+  }
+
+  function start() {
+    var pool = filtered(itemsFrom(root.PF.state ? root.PF.state.papers : []));
+    if (!pool.length) { $('pfWarn').hidden = false; $('pfWarn').textContent = 'Nothing matches that filter.'; return; }
+    run = { items: pool.slice(0, MAX_ITEMS), index: 0, left: 0, timer: null };
+    run.left = Math.round(run.items[0].marksTotal * SEC_PER_MARK);
+    showPhase('run');
+    paintQuestion();
+    stopTimer();
+    run.timer = setInterval(tick, 1000);
+  }
+
+  function toCheck() {
+    stopTimer();
+    var box = $('pfCheckList');
+    box.innerHTML = '';
+    run.items.forEach(function (it, qi) {
+      var wrap = document.createElement('div');
+      wrap.className = 'pfq';
+      var h = document.createElement('h3');
+      h.textContent = it.number + '. ' + (it.text.length > 120 ? it.text.slice(0, 118) + '…' : it.text);
+      wrap.appendChild(h);
+      it.steps.forEach(function (s, si) {
+        var row = document.createElement('label');
+        row.className = 'pfstep';
+        var cb = document.createElement('input');
+        cb.type = 'checkbox';
+        cb.dataset.qi = qi; cb.dataset.si = si;
+        cb.dataset.marks = s.marksTotal;
+        cb.addEventListener('change', paintCheckTotal);
+        var span = document.createElement('span');
+        var name = document.createElement('b');
+        name.textContent = s.label + ' ';
+        span.appendChild(name);
+        span.appendChild(document.createTextNode((s.text || s.note || '') + ' '));
+        var m = document.createElement('i');
+        m.textContent = '(' + round1(s.marksTotal) + ')';
+        span.appendChild(m);
+        row.appendChild(cb);
+        row.appendChild(span);
+        wrap.appendChild(row);
+      });
+      box.appendChild(wrap);
+    });
+    paintCheckTotal();
+    showPhase('check');
+  }
+
+  function checkTotals() {
+    var got = 0, all = 0;
+    Array.prototype.forEach.call($('pfCheckList').querySelectorAll('input[type=checkbox]'), function (cb) {
+      var m = Number(cb.dataset.marks) || 0;
+      all += m;
+      if (cb.checked) got += m;
+    });
+    return { got: round1(got), all: round1(all) };
+  }
+
+  function paintCheckTotal() {
+    var t = checkTotals();
+    $('pfCheckLine').textContent = 'Ticked so far: ' + t.got + ' of ' + t.all + ' marks in this set.';
+  }
+
+  function finish() {
+    var t = checkTotals();
+    var pct = t.all > 0 ? Math.round((t.got / t.all) * 100) : 0;
+    $('pfResult').textContent = 'You recovered ' + t.got + ' of ' + t.all + ' marks, ' + pct + '%. ' +
+      (pct >= 80 ? 'That is the sub-topic back. Keep the next patch date and it stays.'
+        : pct >= 50 ? 'Half back. The steps you did not tick are the ones the next patch sitting should start with.'
+        : 'Worth another sitting before the next patch date. Start with the first step you did not tick.');
+
+    var open = [];
+    Array.prototype.forEach.call($('pfCheckList').querySelectorAll('input[type=checkbox]'), function (cb) {
+      if (cb.checked) return;
+      var it = run.items[Number(cb.dataset.qi)];
+      var s = it.steps[Number(cb.dataset.si)];
+      if (open.indexOf(s.concept) < 0) open.push(s.concept);
+    });
+    var left = $('pfLeft');
+    left.innerHTML = '';
+    if (open.length) {
+      var p = document.createElement('p');
+      p.className = 'hint';
+      p.textContent = 'Still open: ' + open.join(', ') + '. They are already in the patch.';
+      left.appendChild(p);
+    }
+    showPhase('done');
+  }
+
+  function reset() {
+    stopTimer();
+    run = null;
+    showPhase('setup');
+  }
+
+  function wire() {
+    $('pfStart').addEventListener('click', start);
+    $('pfNext').addEventListener('click', advance);
+    $('pfStop').addEventListener('click', reset);
+    $('pfCancel').addEventListener('click', reset);
+    $('pfFinish').addEventListener('click', finish);
+    $('pfAgain').addEventListener('click', reset);
+    ['pfSubject', 'pfChapter', 'pfTopic'].forEach(function (id) {
+      $(id).addEventListener('change', function () {
+        render(root.PF.state ? root.PF.state.papers : []);
+      });
+    });
+  }
+
+  root.PF = root.PF || {};
+  root.PF.quiz = { render: render, reset: reset, wire: wire, itemsFrom: itemsFrom, MAX_ITEMS: MAX_ITEMS };
+})(typeof window !== 'undefined' ? window : globalThis);
