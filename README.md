@@ -48,18 +48,16 @@ It is a static site: HTML, CSS and JavaScript, no framework and no build step.
 
 ```mermaid
 flowchart TD
-    A[Photo of the sheet] --> B[Browser: shrink to 1500px]
-    B --> C{Mark}
-    C --> D[Gemini API: reads the handwriting,<br/>proposes a step split]
-    D --> E[App: fits the split<br/>to the marks you typed]
-    E --> F[Scorecard: kept, part, lost]
-    F --> G[Red pen on the photo]
-    F --> H[Patch: 1, 3, 7, 14 or 30 days]
-    F --> I[Quiz from the lost sub-topics]
-    J[(localStorage: photo,<br/>marks, key)] -.-> B
+    A[Photo of the answer sheet] --> B[Browser: shrink to 1500px]
+    B --> C[Gemini API: reads the handwriting,<br/>proposes a step split]
+    C --> D[App: fits the split<br/>to the marks you typed]
+    D --> E[Scorecard: kept, part, lost]
+    E --> F[Red pen on the photo]
+    E --> G[Patch: 1, 3, 7, 14 or 30 days]
+    E --> H[Quiz from the lost sub-topics]
 ```
 
-What the model does: reads the handwriting, matches the answer to the scheme, proposes the split and the rectangle around each answer. What the app does: every number, every total, every date, the red pen geometry, the patch, and the decision about what counts as a gap.
+The photo, the marks and the key sit in `localStorage`; the diagram starts after them. What the model does: reads the handwriting, matches the answer to the scheme, proposes the split and the rectangle around each answer. What the app does: every number, every total, every date, the red pen geometry, the patch, and the decision about what counts as a gap.
 
 ## Built inside the window
 
