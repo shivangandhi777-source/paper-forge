@@ -47,16 +47,16 @@ It is a static site: HTML, CSS and JavaScript, no framework and no build step.
 ## Architecture
 
 ```mermaid
-flowchart LR
-    A[Photo of the sheet] --> B[Browser:<br/>shrink to 1500px]
+flowchart TD
+    A[Photo of the sheet] --> B[Browser: shrink to 1500px]
     B --> C{Mark}
-    C --> D[Gemini API:<br/>reads, proposes]
-    D --> E[App: fits the split<br/>to your marks]
-    E --> F[Scorecard]
-    F --> G[Red pen<br/>on the photo]
-    F --> H[Patch<br/>1 to 30 days]
-    F --> I[Quiz]
-    J[(localStorage)] --- B
+    C --> D[Gemini API: reads the handwriting,<br/>proposes a step split]
+    D --> E[App: fits the split<br/>to the marks you typed]
+    E --> F[Scorecard: kept, part, lost]
+    F --> G[Red pen on the photo]
+    F --> H[Patch: 1, 3, 7, 14 or 30 days]
+    F --> I[Quiz from the lost sub-topics]
+    J[(localStorage: photo,<br/>marks, key)] -.-> B
 ```
 
 What the model does: reads the handwriting, matches the answer to the scheme, proposes the split and the rectangle around each answer. What the app does: every number, every total, every date, the red pen geometry, the patch, and the decision about what counts as a gap.
