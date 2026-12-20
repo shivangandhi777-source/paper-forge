@@ -295,6 +295,8 @@
     list.forEach(function (item, i) {
       chain = chain.then(function () {
         onProgress(i + 1, list.length);
+        /* A short gap between pages keeps a burst of calls under the free tier's rate limit. */
+        return new Promise(function (res) { setTimeout(res, i === 0 ? 0 : 400); }).then(function () {
         return PF.extract.run({
           imageDataUrl: item.url,
           questions: declared,
@@ -310,6 +312,7 @@
           mergeInto(raw, card.questions.map(function (q) { return q; }), item.page);
         }).catch(function (err) {
           failed.push({ page: item.page, message: err.message });
+        });
         });
       });
     });
@@ -347,7 +350,7 @@
       renderAll();
       show('marks');
       if (failed && failed.length) {
-        status(failed.length + ' of ' + state.draft.pages.length + ' pages could not be marked. The rest is marked below; press "Retry those pages" to try them again.', 'err');
+        status(failed.length + ' of ' + state.draft.pages.length + ' pages could not be marked (' + failed[0].message + '). The rest is marked below; press the retry button to try them again.', 'err');
       } else {
         status(wasSample ? 'Sample paper marked (pre-marked sheet, no key used).' : 'Marked.', 'ok');
       }
