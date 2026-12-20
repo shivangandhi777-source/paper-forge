@@ -594,7 +594,10 @@
     ctx.closePath();
   }
 
+  var hitBoxes = [];
+
   function redPen(ctx, W, H, card, page) {
+    hitBoxes = [];
     var unit = W / 900;
     ctx.save();
     ctx.strokeStyle = 'rgba(191,58,43,0.85)';
@@ -607,6 +610,7 @@
       if ((q.page || 0) !== page) return;
       var x = q.box.x * W, y = q.box.y * H, w = q.box.w * W, hh = q.box.h * H;
       var lost = Math.round((q.marksTotal - q.marksAwarded) * 10) / 10;
+      hitBoxes.push({ x: x, y: y, w: w, h: hh, q: q, lost: lost });
 
       ctx.save();
       ctx.translate(x + w / 2, y + hh / 2);
@@ -639,6 +643,55 @@
   }
 
   $('redpen').addEventListener('change', drawSheet);
+
+  /* Hover or tap a red box: the reason, tied to the scheme step that lost the mark. */
+  function reasonFor(q, lost) {
+    var s = null;
+    for (var i = 0; i < q.steps.length; i++) {
+      if (q.steps[i].verdict !== 'correct') { s = q.steps[i]; break; }
+    }
+    if (!s) s = q.steps[0] || null;
+    var head = 'Q' + String(q.number).replace(/^Q/i, '') + ' · ' +
+      (lost > 0 ? '−' + fmt(lost) + ' of ' + fmt(q.marksTotal) : 'full marks');
+    var body = s ? ((s.label ? s.label + ': ' : '') + (s.note || s.text || s.concept)) : 'No steps on this one.';
+    return { head: head, body: body };
+  }
+
+  function showTip(clientX, clientY) {
+    var canvas = $('sheet');
+    var rect = canvas.getBoundingClientRect();
+    var scaleX = canvas.width / rect.width;
+    var scaleY = canvas.height / rect.height;
+    var px = (clientX - rect.left) * scaleX;
+    var py = (clientY - rect.top) * scaleY;
+    var hit = null;
+    for (var i = 0; i < hitBoxes.length; i++) {
+      var b = hitBoxes[i];
+      if (px >= b.x && px <= b.x + b.w && py >= b.y && py <= b.y + b.h) { hit = b; break; }
+    }
+    var tip = $('boxTip');
+    if (!hit) { tip.hidden = true; return; }
+    var r = reasonFor(hit.q, hit.lost);
+    tip.innerHTML = '';
+    var h = document.createElement('b');
+    h.textContent = r.head;
+    tip.appendChild(h);
+    tip.appendChild(document.createTextNode(r.body));
+    tip.hidden = false;
+    var wrap = $('canvaswrap');
+    var left = Math.min(Math.max(8, hit.x / scaleX + 12), Math.max(8, rect.width - 300));
+    var top = Math.max(8, hit.y / scaleY - 10);
+    tip.style.left = left + 'px';
+    tip.style.top = top + 'px';
+  }
+
+  $('sheet').addEventListener('mousemove', function (e) { showTip(e.clientX, e.clientY); });
+  $('sheet').addEventListener('mouseleave', function () { $('boxTip').hidden = true; });
+  $('sheet').addEventListener('click', function (e) { showTip(e.clientX, e.clientY); });
+  $('sheet').addEventListener('touchstart', function (e) {
+    var t = e.touches && e.touches[0];
+    if (t) showTip(t.clientX, t.clientY);
+  }, { passive: true });
 
   /* ---------- the patch ---------- */
   function renderPatch() {

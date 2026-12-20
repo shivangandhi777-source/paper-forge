@@ -125,8 +125,8 @@
           <label class="switch"><input type="checkbox" id="redpen" checked> Red pen</label>
         </div>
         <div class="pagenav" id="pagenav" hidden></div>
-        <div class="canvaswrap"><canvas id="sheet"></canvas></div>
-        <p class="hint small">Drawn from the boxes the model returns for each answer, so it lands on the marks you actually lost.</p>
+        <div class="canvaswrap" id="canvaswrap"><canvas id="sheet"></canvas><div class="tip" id="boxTip" hidden></div></div>
+        <p class="hint small">Drawn from the boxes the model returns for each answer, so it lands on the marks you actually lost. Hover or tap a box for the reason.</p>
       </div>
 
       <p class="hint adjustnote">The marks are what an examiner would likely give, not a verdict. Think one is unfair? Change it: the totals, the red pen and the patch all follow your number.</p>
