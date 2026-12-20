@@ -49,14 +49,14 @@ It is a static site: HTML, CSS and JavaScript, no framework and no build step.
 ```mermaid
 flowchart LR
     A[Photo of the sheet] --> B[Browser:<br/>shrink to 1500px]
-    B --> C{Mark the paper}
-    C --> D[Gemini API:<br/>reads handwriting,<br/>proposes a step split]
-    D --> E[App: fits the split<br/>to the marks you typed]
-    E --> F[Scorecard:<br/>kept, part, lost]
+    B --> C{Mark}
+    C --> D[Gemini API:<br/>reads, proposes]
+    D --> E[App: fits the split<br/>to your marks]
+    E --> F[Scorecard]
     F --> G[Red pen<br/>on the photo]
-    F --> H[Patch:<br/>1, 3, 7, 14, 30 days]
-    F --> I[Quiz from the<br/>lost sub-topics]
-    J[(localStorage:<br/>photo, marks, key)] --- B
+    F --> H[Patch<br/>1 to 30 days]
+    F --> I[Quiz]
+    J[(localStorage)] --- B
 ```
 
 What the model does: reads the handwriting, matches the answer to the scheme, proposes the split and the rectangle around each answer. What the app does: every number, every total, every date, the red pen geometry, the patch, and the decision about what counts as a gap.
