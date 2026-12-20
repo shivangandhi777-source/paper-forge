@@ -24,6 +24,7 @@
       opts.subject ? 'Subject: ' + opts.subject + '.' : '',
       opts.chapter ? 'Chapter: ' + opts.chapter + '.' : '',
       '',
+      opts.pageNote ? opts.pageNote : '',
       'The paper:',
       opts.questions.map(schemeText).join('\n\n'),
       '',
@@ -34,7 +35,7 @@
       '',
       'Rules:',
       '- Read the handwriting. If a word is genuinely illegible, say so in that step\'s note rather than guessing a different number.',
-      '- Mark only what is visible. If an answer is not in the photo, verdict is "missing" and marksAwarded is 0.',
+      '- Mark only what is visible in this image. If a question\'s answer is not in this image at all, leave that question out of your reply entirely: do not guess a box for it and do not score it. If part of an answer is visible but cut off, mark what is there and say so in the note.',
       '- Never invent steps that are not in the scheme. Every step you return must be one of the scheme\'s steps.',
       '- Judge only what the scheme asks for. If a step asks for a statement or a definition, a correct statement earns the mark; do not withhold it because the student also left out a further idea the scheme did not ask for.',
       '- Be fair before you are strict. A step the student got right earns its marks.',
@@ -154,8 +155,18 @@
       }
       var raw = parseJson(text);
       if (!raw) throw new Error('The model did not return JSON. Press mark again.');
-      var card = root.PF.mark.normalize(raw, opts.questions);
-      if (!card.questions.length) throw new Error('The model returned no questions. Check the question list and try again.');
+      var card = root.PF.mark.normalize(raw, opts.partial ? null : opts.questions);
+      if (opts.partial) {
+        card.questions = card.questions.filter(function (q) {
+          return q.steps.some(function (st) { return st.verdict !== 'missing'; });
+        });
+        card.summary = root.PF.mark.summarize(card.questions);
+      }
+      if (!card.questions.length) {
+        /* One page of a longer paper with nothing on it is not a failure. */
+        if (opts.partial) return card;
+        throw new Error('The model returned no questions. Check the question list and try again.');
+      }
       return card;
     }, function (err) {
       clear();
@@ -165,6 +176,74 @@
     });
   }
 
+  function buildSchemePrompt() {
+    return [
+      'You are reading an exam question paper, and its marking scheme if the page has one.',
+      'Return JSON only, in exactly this shape:',
+      '{"questions":[{"number":"Q1","text":"the question as printed","marks":2,"scheme":"how the marks split, one line per step, e.g. 1 mark: statement. 1 mark: formula."}]}',
+      '',
+      'Rules:',
+      '- Copy the question text as printed. Keep it to one or two sentences; drop the sub-parts into the scheme lines.',
+      '- marks is the number printed for that question. If no number is printed, count the marks the scheme adds up to.',
+      '- scheme is the marking scheme for that question if the paper shows one, one line per step, each line starting with the marks it carries.',
+      '- If the page shows questions but no scheme, leave scheme as an empty string.',
+      '- If a question number is printed, keep it exactly.',
+      '- Do not invent questions that are not on the page.'
+    ].join('\n');
+  }
+
+  /** extractScheme({imageDataUrl, apiKey, model}) -> [{number, text, marks, scheme}] */
+  function extractScheme(opts) {
+    var key = (opts.apiKey || '').trim();
+    if (!key) return Promise.reject(new Error('Add your key first: reading a question paper is a model call too.'));
+    var img = dataUrlToParts(opts.imageDataUrl);
+    if (!img) return Promise.reject(new Error('That page could not be read as an image.'));
+
+    var model = opts.model || 'gemini-flash-lite-latest';
+    var gc = { temperature: 0, responseMimeType: 'application/json' };
+    if (/^gemini-2\./.test(model)) gc.thinkingConfig = { thinkingBudget: 0 };
+    var body = {
+      contents: [{ role: 'user', parts: [{ text: buildSchemePrompt() }, { inline_data: img }] }],
+      generationConfig: gc
+    };
+    var url = ENDPOINT + encodeURIComponent(model) + ':generateContent?key=' + encodeURIComponent(key);
+    var ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 120000) : null;
+
+    function attempt(b) {
+      return callApi(url, b, ctrl).catch(function (err) {
+        if (err && err.status === 400 && b.generationConfig && b.generationConfig.thinkingConfig) {
+          return callApi(url, withoutThinking(b), ctrl);
+        }
+        throw err;
+      });
+    }
+
+    return attempt(body).then(function (json) {
+      if (timer) clearTimeout(timer);
+      var cand = (json.candidates || [])[0] || {};
+      var text = ((cand.content || {}).parts || []).filter(function (p) { return p.text; }).map(function (p) { return p.text; }).join('');
+      var raw = parseJson(text);
+      if (!raw || !Array.isArray(raw.questions)) throw new Error('The page could not be read as a question paper.');
+      return raw.questions.map(function (q, i) {
+        return {
+          number: String(q.number || ('Q' + (i + 1))).slice(0, 12),
+          text: String(q.text || '').slice(0, 800),
+          marks: Math.max(1, Math.round(Number(q.marks) || 1)),
+          scheme: String(q.scheme || '').slice(0, 1500)
+        };
+      }).filter(function (q) { return q.text; });
+    }, function (err) {
+      if (timer) clearTimeout(timer);
+      if (err && err.name === 'AbortError') throw new Error('That page took too long. Try again.');
+      if (err && err.status) throw new Error(friendlyError(err.status, err.body));
+      throw new Error('Could not reach Google. Check the connection and try again.');
+    });
+  }
+
   root.PF = root.PF || {};
-  root.PF.extract = { run: run, buildPrompt: buildPrompt, parseJson: parseJson };
+  root.PF.extract = {
+    run: run, buildPrompt: buildPrompt, parseJson: parseJson,
+    extractScheme: extractScheme, buildSchemePrompt: buildSchemePrompt
+  };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -59,6 +59,7 @@
       marksAwarded: round1(awarded),
       marksTotal: round1(total),
       box: normalizeBox(q.box),
+      page: Math.max(0, Math.round(num(q.page, 0))),
       steps: steps
     };
   }
@@ -115,7 +116,7 @@
         if (!q) {
           return {
             id: 'q' + (i + 1), number: String(d.number || ('Q' + (i + 1))), text: String(d.text || ''),
-            marksAwarded: 0, marksTotal: round1(marks), box: null, steps: []
+            marksAwarded: 0, marksTotal: round1(marks), box: null, page: 0, steps: []
           };
         }
         q.number = String(d.number || q.number);

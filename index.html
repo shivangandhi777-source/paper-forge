@@ -43,11 +43,11 @@
       <div class="notice" role="note">
         <b>Before you pick a file.</b> Your photo is sent to Google's Gemini API to read the handwriting, and only when you press <b>Mark the paper</b>. It is not stored anywhere else, nothing else about you is sent, and the photo stays in this browser afterwards.
       </div>
-      <p class="hint">A photo of the answers you wrote. Plain paper, no name needed: there is no reason to photograph the part with your name and roll number on it.</p>
+      <p class="hint">A photo of the answers you wrote, or a PDF of every page at once for a long paper. Plain paper, no name needed: there is no reason to include the part with your name and roll number on it.</p>
       <label class="drop" id="drop" for="file">
-        <input type="file" id="file" accept="image/*" hidden>
+        <input type="file" id="file" accept="image/*,application/pdf" hidden>
         <span class="dropbig">Drop a photo, or tap to choose</span>
-        <span class="dropsmall">JPG or PNG, phone photo is fine</span>
+        <span class="dropsmall">A phone photo, or a scanned PDF of the whole paper</span>
       </label>
       <div class="thumb" id="thumb" hidden>
         <img id="preview" alt="The answer sheet">
@@ -70,7 +70,12 @@
       <h2><span class="n">2</span> The questions and the scheme</h2>
       <p class="hint">Type the question and how the marks are split. This is what the paper is marked against, so the closer it is to the real scheme, the closer the marks.</p>
       <div id="qlist" class="qlist"></div>
-      <button class="ghost" id="addQ">+ Add another question</button>
+      <div class="row wrap">
+        <button class="ghost" id="addQ">+ Add another question</button>
+        <label class="ghost filebtn" for="schemeFile">Read the paper from a PDF</label>
+        <input type="file" id="schemeFile" accept="application/pdf" hidden>
+      </div>
+      <p class="hint small">A PDF of the question paper, with its marking scheme if it has one, fills these in for you. One page, or the first three.</p>
     </div>
 
     <div class="card">
@@ -119,6 +124,7 @@
           <h2>The photo, with the red pen</h2>
           <label class="switch"><input type="checkbox" id="redpen" checked> Red pen</label>
         </div>
+        <div class="pagenav" id="pagenav" hidden></div>
         <div class="canvaswrap"><canvas id="sheet"></canvas></div>
         <p class="hint small">Drawn from the boxes the model returns for each answer, so it lands on the marks you actually lost.</p>
       </div>
@@ -129,8 +135,10 @@
       <div class="card">
         <h2>Where the marks went</h2>
         <div id="concepts" class="concepts"></div>
-        <div class="row">
+        <div class="row wrap">
           <button class="primary" data-goto="patch">Build the patch →</button>
+          <button class="ghost" id="remarkBtn" title="Run the marking again on the same pages">Mark again</button>
+          <button class="ghost" id="retryBtn" hidden></button>
         </div>
       </div>
     </div>
@@ -160,9 +168,11 @@
   <p>Built for ForgeHacks December 2026 · AI + Education · no accounts, no server, everything stays in your browser.</p>
 </footer>
 
+<script src="vendor/pdfjs/pdf.min.js"></script>
 <script src="assets/store.js"></script>
 <script src="assets/mark.js"></script>
 <script src="assets/patch.js"></script>
+<script src="assets/pdf.js"></script>
 <script src="assets/extract.js"></script>
 <script src="assets/sample.js"></script>
 <script src="assets/ui.js"></script>

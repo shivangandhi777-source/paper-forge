@@ -1,12 +1,14 @@
-/* Paper Forge — the page. Tabs, the photo, the red pen, the patch. */
+/* Paper Forge — the page. Tabs, the photo or PDF, the red pen, the patch. */
 (function (root) {
   'use strict';
 
   var PF = root.PF;
   var state = PF.store.load();
-  if (!state.draft) {
-    state.draft = { image: null, imageKind: null, imageName: '', subject: '', chapter: '', questions: [blankQ('Q1')] };
-  }
+  if (!state.draft) state.draft = blankDraft();
+  if (!state.draft.pages) state.draft.pages = [];
+  if (!state.draft.questions || !state.draft.questions.length) state.draft.questions = [blankQ('Q1')];
+
+  var activePage = 0;
 
   function $(id) { return document.getElementById(id); }
   function h(tag, cls, text) {
@@ -16,6 +18,9 @@
     return e;
   }
   function blankQ(number) { return { number: number, text: '', marks: 2, scheme: '' }; }
+  function blankDraft() {
+    return { pages: [], pageName: '', subject: '', chapter: '', questions: [blankQ('Q1')] };
+  }
   function fmt(n) { return (Math.round(n * 10) / 10).toString(); }
   function save() {
     if (!PF.store.save(state)) status('Saved the marks, but this browser is full, so the photo was not kept.', 'err');
@@ -50,33 +55,31 @@
     b.addEventListener('click', function () { if (!b.disabled) show(b.dataset.tab); });
   });
 
-  /* ---------- stages ---------- */
   function stages() {
     var card = activeCard();
-    $('stage1').classList.toggle('done', !!(state.draft && state.draft.image));
+    $('stage1').classList.toggle('done', !!(state.draft && state.draft.pages && state.draft.pages.length));
     $('stage2').classList.toggle('done', !!card);
     $('stage3').classList.toggle('done', !!card && !!state.patchSeen);
   }
 
   /* ---------- the sheet ---------- */
-  function setImage(src, kind, name) {
-    state.draft.image = src;
-    state.draft.imageKind = kind;
-    state.draft.imageName = name || '';
+  function setPages(list, name) {
+    state.draft.pages = list;
+    state.draft.pageName = name || '';
     $('thumb').hidden = false;
     $('drop').hidden = true;
-    $('preview').src = src;
-    $('imgBadge').textContent = name || (kind === 'path' ? 'Sample sheet' : 'Photo');
+    $('preview').src = list[0];
+    var badge = list.length > 1 ? ('PDF · ' + list.length + ' pages') : (name || 'Photo');
+    $('imgBadge').textContent = badge;
     save(); stages();
   }
-  function clearImage() {
-    state.draft.image = null;
-    state.draft.imageKind = null;
+  function clearPages() {
+    state.draft.pages = [];
     $('thumb').hidden = true;
     $('drop').hidden = false;
     save(); stages();
   }
-  $('clearImg').addEventListener('click', clearImage);
+  $('clearImg').addEventListener('click', clearPages);
 
   function shrink(file) {
     return new Promise(function (resolve, reject) {
@@ -88,9 +91,12 @@
         var c = document.createElement('canvas');
         c.width = Math.round(img.width * scale);
         c.height = Math.round(img.height * scale);
-        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        var ctx = c.getContext('2d');
+        ctx.fillStyle = '#fff';
+        ctx.fillRect(0, 0, c.width, c.height);
+        ctx.drawImage(img, 0, 0, c.width, c.height);
         URL.revokeObjectURL(url);
-        resolve({ dataUrl: c.toDataURL('image/jpeg', 0.82), w: c.width, h: c.height });
+        resolve(c.toDataURL('image/jpeg', 0.82));
       };
       img.onerror = function () { URL.revokeObjectURL(url); reject(new Error('That file could not be read as an image.')); };
       img.src = url;
@@ -99,10 +105,25 @@
 
   function takeFile(file) {
     if (!file) return;
+    var isPdf = /\.pdf$/i.test(file.name) || file.type === 'application/pdf';
+    if (isPdf) {
+      status('Reading the PDF in this browser…', 'busy');
+      PF.pdf.pages(file, function (n, total) {
+        status('Reading the PDF: page ' + n + ' of ' + total + '…', 'busy');
+      }).then(function (out) {
+        setPages(out.pages, file.name);
+        var note = out.pages.length + (out.pages.length === 1 ? ' page' : ' pages') + ' ready. It stays in this browser.';
+        if (out.truncated) note += ' The first ' + PF.pdf.MAX_PAGES + ' of ' + out.total + ' pages were kept, so one paper cannot run away with the free tier.';
+        status(note, 'ok');
+      }).catch(function (err) {
+        status(err.message || 'That PDF could not be read.', 'err');
+      });
+      return;
+    }
     status('Reading the photo…', 'busy');
-    shrink(file).then(function (out) {
-      setImage(out.dataUrl, 'data', file.name || 'Photo');
-      status('Photo ready. ' + out.w + ' x ' + out.h + '. It stays in this browser.', 'ok');
+    shrink(file).then(function (dataUrl) {
+      setPages([dataUrl], file.name || 'Photo');
+      status('Photo ready. It stays in this browser.', 'ok');
     }).catch(function (err) { status(err.message, 'err'); });
   }
 
@@ -127,7 +148,7 @@
     state.draft.sample = true;
     $('subject').value = s.subject;
     $('chapter').value = s.chapter;
-    setImage(s.image, 'path', 'Sample sheet');
+    setPages([s.image], 'Sample sheet');
     renderQuestions();
     $('sampleNote').hidden = false;
     status('Sample sheet loaded. Press mark: it is pre-marked, so it works with no key.', 'ok');
@@ -179,6 +200,49 @@
     renderQuestions(); save();
   });
 
+  /* ---------- the paper's own questions, read from a PDF ---------- */
+  $('schemeFile').addEventListener('change', function (e) {
+    var file = e.target.files[0];
+    if (!file) return;
+    var key = (state.settings.apiKey || '').trim();
+    if (!key) { status('Reading a question paper is a model call, so it needs your key. Add it below.', 'err'); return; }
+    status('Reading the question paper…', 'busy');
+    PF.pdf.pages(file, function (n, total) { status('Rendering page ' + n + ' of ' + total + '…', 'busy'); })
+      .then(function (out) {
+        var take = out.pages.slice(0, 3);
+        var found = [];
+        var chain = Promise.resolve();
+        take.forEach(function (page, i) {
+          chain = chain.then(function () {
+            status('Reading the questions on page ' + (i + 1) + ' of ' + take.length + '…', 'busy');
+            return PF.extract.extractScheme({
+              imageDataUrl: page, apiKey: key, model: state.settings.model
+            }).then(function (qs) { found = found.concat(qs); });
+          });
+        });
+        return chain.then(function () { return found; });
+      })
+      .then(function (found) {
+        if (!found.length) { status('No questions were found on that PDF.', 'err'); return; }
+        var have = {};
+        state.draft.questions.forEach(function (q) { have[PF.mark.keyOf(q.number)] = true; });
+        var added = 0;
+        var onlyBlank = state.draft.questions.length === 1 && !state.draft.questions[0].text.trim();
+        if (onlyBlank) { state.draft.questions = []; have = {}; }
+        found.forEach(function (q) {
+          var k = PF.mark.keyOf(q.number);
+          if (have[k]) return;
+          have[k] = true;
+          state.draft.questions.push(q);
+          added++;
+        });
+        renderQuestions(); save();
+        status('Read ' + found.length + ' questions from the paper, ' + added + ' added. Check the marks and the scheme before marking.', 'ok');
+      })
+      .catch(function (err) { status(err.message || 'That PDF could not be read.', 'err'); });
+    this.value = '';
+  });
+
   /* ---------- key ---------- */
   $('apiKey').value = state.settings.apiKey || '';
   $('model').value = state.settings.model || 'gemini-flash-lite-latest';
@@ -188,97 +252,164 @@
   $('clearAll').addEventListener('click', function () {
     PF.store.clear();
     state = PF.store.load();
-    state.draft = { image: null, imageKind: null, imageName: '', subject: '', chapter: '', questions: [blankQ('Q1')] };
+    state.draft = blankDraft();
     $('apiKey').value = ''; $('subject').value = ''; $('chapter').value = '';
-    clearImage(); renderQuestions(); renderAll();
+    clearPages(); renderQuestions(); renderAll();
     status('Cleared. Nothing of yours is left in this browser.', 'ok');
   });
 
-  /* ---------- mark ---------- */
+  /* ---------- marking ---------- */
   function activePaper() {
     if (!state.activeId) return null;
     for (var i = 0; i < state.papers.length; i++) if (state.papers[i].id === state.activeId) return state.papers[i];
     return null;
   }
   function activeCard() { var p = activePaper(); return p ? p.card : null; }
+  function pagesOf(p) { return (p && (p.pages || (p.image ? [p.image] : []))) || []; }
 
-  function pathToDataUrl(path) {
-    return fetch(path).then(function (r) {
-      if (!r.ok) throw new Error('The sample image could not be loaded.');
-      return r.blob();
-    }).then(function (blob) {
-      return new Promise(function (resolve, reject) {
-        var fr = new FileReader();
-        fr.onload = function () { resolve(fr.result); };
-        fr.onerror = function () { reject(new Error('The sample image could not be read.')); };
-        fr.readAsDataURL(blob);
+  function mergeInto(raw, questions, pageIndex) {
+    var byKey = {};
+    raw.forEach(function (q) { byKey[PF.mark.keyOf(q.number)] = q; });
+    questions.forEach(function (q) {
+      var k = PF.mark.keyOf(q.number);
+      var seen = byKey[k];
+      if (!seen) {
+        q.page = pageIndex;
+        raw.push(q);
+        byKey[k] = q;
+        return;
+      }
+      if ((!seen.steps || !seen.steps.length) && q.steps && q.steps.length) {
+        q.page = pageIndex;
+        raw[raw.indexOf(seen)] = q;
+        byKey[k] = q;
+      }
+    });
+    return raw;
+  }
+
+  function markPages(list, declared, onProgress) {
+    var raw = [];
+    var failed = [];
+    var chain = Promise.resolve();
+    list.forEach(function (item, i) {
+      chain = chain.then(function () {
+        onProgress(i + 1, list.length);
+        return PF.extract.run({
+          imageDataUrl: item.url,
+          questions: declared,
+          apiKey: state.settings.apiKey,
+          model: state.settings.model,
+          subject: state.draft.subject,
+          chapter: state.draft.chapter,
+          partial: list.length > 1,
+          pageNote: list.length > 1
+            ? 'This image is page ' + (item.page + 1) + ' of ' + list.length + ' of the same answer sheet. Return only the questions whose answers are on this page.'
+            : ''
+        }).then(function (card) {
+          mergeInto(raw, card.questions.map(function (q) { return q; }), item.page);
+        }).catch(function (err) {
+          failed.push({ page: item.page, message: err.message });
+        });
       });
     });
+    return chain.then(function () { return { raw: raw, failed: failed }; });
   }
 
   $('markBtn').addEventListener('click', function () {
     var qs = state.draft.questions.filter(function (q) { return (q.text || '').trim(); });
     if (!qs.length) { status('Write at least one question first. The marking has to be against something.', 'err'); return; }
-    if (!state.draft.image) { status('Add a photo of the answers, or load the sample sheet.', 'err'); return; }
+    if (!state.draft.pages || !state.draft.pages.length) { status('Add a photo or a PDF of the answers, or load the sample sheet.', 'err'); return; }
 
     var key = (state.settings.apiKey || '').trim();
     var btn = this;
     btn.disabled = true;
+    var declared = JSON.parse(JSON.stringify(qs));
 
-    function done(card, wasSample) {
+    function done(card, wasSample, raw, failed) {
       var paper = {
         id: PF.store.uid('p'),
         at: new Date().toISOString(),
         subject: state.draft.subject || '',
         chapter: state.draft.chapter || '',
-        image: state.draft.image,
-        imageKind: state.draft.imageKind,
-        questions: JSON.parse(JSON.stringify(state.draft.questions)),
+        pages: state.draft.pages.slice(),
+        questions: declared,
+        raw: raw || null,
         card: card,
-        sample: !!wasSample
+        sample: !!wasSample,
+        failedPages: (failed || []).map(function (f) { return f.page; })
       };
       state.papers.unshift(paper);
       state.activeId = paper.id;
+      activePage = 0;
       save();
       btn.disabled = false;
       renderAll();
       show('marks');
-      status(wasSample ? 'Sample paper marked (pre-marked sheet, no key used).' : 'Marked.', 'ok');
+      if (failed && failed.length) {
+        status(failed.length + ' of ' + state.draft.pages.length + ' pages could not be marked. The rest is marked below; press "Retry those pages" to try them again.', 'err');
+      } else {
+        status(wasSample ? 'Sample paper marked (pre-marked sheet, no key used).' : 'Marked.', 'ok');
+      }
     }
 
     if (!key) {
       if (state.draft.sample) {
         status('Marking the sample sheet…', 'busy');
-        setTimeout(function () { done(PF.mark.normalize(PF.sample.card, PF.sample.questions), true); }, 350);
+        setTimeout(function () { done(PF.mark.normalize(PF.sample.card, PF.sample.questions), true, null, null); }, 350);
       } else {
-        status('No key yet. Add a Gemini key above, or press "Load the sample sheet" to try the whole flow without one.', 'err');
+        status('No key yet. Add a Gemini key below, or press "Load the sample sheet" to try the whole flow without one.', 'err');
         btn.disabled = false;
       }
       return;
     }
 
     var t0 = Date.now();
-    status('Reading the handwriting and marking it step by step…', 'busy');
     var tick = setInterval(function () {
-      status('Reading the handwriting and marking it step by step… ' + Math.round((Date.now() - t0) / 1000) + 's', 'busy');
+      var s = Math.round((Date.now() - t0) / 1000);
+      if (btn.disabled) status((state.draft.pages.length > 1 ? 'Marking page by page' : 'Reading the handwriting and marking it step by step') + '… ' + s + 's', 'busy');
     }, 1000);
-    var prep = state.draft.imageKind === 'path' ? pathToDataUrl(state.draft.image) : Promise.resolve(state.draft.image);
-    prep.then(function (dataUrl) {
-      return PF.extract.run({
-        imageDataUrl: dataUrl,
-        questions: qs,
-        apiKey: key,
-        model: state.settings.model,
-        subject: state.draft.subject,
-        chapter: state.draft.chapter
-      });
-    }).then(function (card) { clearInterval(tick); done(card, false); })
-      .catch(function (err) {
-        clearInterval(tick);
+    status('Reading the handwriting and marking it step by step…', 'busy');
+
+    var list = state.draft.pages.map(function (url, i) { return { url: url, page: i }; });
+    markPages(list, declared, function (n, total) {
+      status('Marking page ' + n + ' of ' + total + '… ' + Math.round((Date.now() - t0) / 1000) + 's', 'busy');
+    }).then(function (out) {
+      clearInterval(tick);
+      if (!out.raw.length) {
         btn.disabled = false;
-        status(err.message || 'Marking failed.', 'err');
-      });
+        var first = out.failed[0];
+        status(first ? first.message : 'Nothing could be read from that sheet. Try a clearer photo.', 'err');
+        return;
+      }
+      done(PF.mark.normalize({ questions: out.raw }, declared), false, out.raw, out.failed);
+    }).catch(function (err) {
+      clearInterval(tick);
+      btn.disabled = false;
+      status(err.message || 'Marking failed.', 'err');
+    });
   });
+
+  /* retry the pages that failed, and merge them into the same paper */
+  function retryFailed() {
+    var p = activePaper();
+    if (!p || !p.failedPages || !p.failedPages.length) return;
+    var key = (state.settings.apiKey || '').trim();
+    if (!key) { status('Retrying needs your key.', 'err'); return; }
+    var list = p.failedPages.map(function (i) { return { url: pagesOf(p)[i], page: i }; });
+    status('Retrying ' + list.length + (list.length === 1 ? ' page' : ' pages') + '…', 'busy');
+    markPages(list, p.questions, function (n, total) {
+      status('Retrying page ' + n + ' of ' + total + '…', 'busy');
+    }).then(function (out) {
+      if (out.raw.length) {
+        p.raw = mergeInto(p.raw || [], out.raw, 0);
+        p.card = PF.mark.normalize({ questions: p.raw }, p.questions);
+      }
+      p.failedPages = out.failed.map(function (f) { return f.page; });
+      save(); renderAll();
+      status(p.failedPages.length ? 'Still could not mark page ' + p.failedPages.join(', ') + '.' : 'Those pages are marked now.', p.failedPages.length ? 'err' : 'ok');
+    });
+  }
 
   /* ---------- marks ---------- */
   function renderAll() {
@@ -290,6 +421,7 @@
     stages();
     if (!card) return;
     renderScore();
+    renderPageNav();
     renderQuestionsMarks();
     renderConcepts();
     renderPatch();
@@ -307,9 +439,36 @@
     if (p.subject) bits.push(p.subject);
     if (p.chapter) bits.push(p.chapter);
     if (p.sample) bits.push('sample sheet');
+    if (pagesOf(p).length > 1) bits.push(pagesOf(p).length + ' pages');
     $('scoreLine').textContent = bits.join(' · ');
     $('scoreWork').textContent = p.card.questions.map(function (q) { return fmt(q.marksAwarded); }).join(' + ')
       + ' = ' + fmt(s.awarded) + ' of ' + fmt(s.total) + '. ';
+
+    var retry = $('retryBtn');
+    if (p.failedPages && p.failedPages.length) {
+      retry.hidden = false;
+      retry.textContent = 'Retry ' + p.failedPages.length + (p.failedPages.length === 1 ? ' page' : ' pages') + ' that could not be marked';
+    } else {
+      retry.hidden = true;
+    }
+  }
+
+  function renderPageNav() {
+    var p = activePaper();
+    var nav = $('pagenav');
+    var pages = pagesOf(p);
+    if (pages.length < 2) { nav.hidden = true; return; }
+    nav.hidden = false;
+    nav.innerHTML = '';
+    var prev = h('button', 'ghost small', '←');
+    prev.disabled = activePage === 0;
+    prev.addEventListener('click', function () { activePage = Math.max(0, activePage - 1); renderAll(); });
+    var next = h('button', 'ghost small', '→');
+    next.disabled = activePage === pages.length - 1;
+    next.addEventListener('click', function () { activePage = Math.min(pages.length - 1, activePage + 1); renderAll(); });
+    nav.appendChild(prev);
+    nav.appendChild(h('span', 'pagelabel', 'Page ' + (activePage + 1) + ' of ' + pages.length));
+    nav.appendChild(next);
   }
 
   var LABEL = { correct: 'kept', partial: 'part', wrong: 'lost', missing: 'not seen' };
@@ -322,10 +481,14 @@
       var card = h('div', 'qcard');
       var head = h('h3');
       head.appendChild(document.createTextNode(q.number));
+      if (pagesOf(p).length > 1) head.appendChild(h('span', 'qpage', 'page ' + ((q.page || 0) + 1)));
       head.appendChild(h('span', 'qscore', fmt(q.marksAwarded) + ' / ' + fmt(q.marksTotal)));
       card.appendChild(head);
       if (q.text) card.appendChild(h('p', 'hint small', q.text));
       var list = h('ul', 'steps');
+      if (!q.steps.length) {
+        list.appendChild(h('li', 'step', 'No answer for this question was found on the sheet.'));
+      }
       q.steps.forEach(function (s) {
         var li = h('li', 'step');
         li.appendChild(h('span', 'verdict v-' + s.verdict, LABEL[s.verdict] || s.verdict));
@@ -392,7 +555,9 @@
     var p = activePaper();
     var canvas = $('sheet');
     var ctx = canvas.getContext('2d');
-    if (!p || !p.image) { canvas.width = 10; canvas.height = 10; return; }
+    var pages = pagesOf(p);
+    if (!pages.length) { canvas.width = 10; canvas.height = 10; return; }
+    if (activePage >= pages.length) activePage = 0;
     var img = new Image();
     img.onload = function () {
       var maxW = 1400;
@@ -400,10 +565,10 @@
       canvas.width = Math.round(img.naturalWidth * scale);
       canvas.height = Math.round(img.naturalHeight * scale);
       ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-      if ($('redpen').checked) redPen(ctx, canvas.width, canvas.height, p.card);
+      if ($('redpen').checked) redPen(ctx, canvas.width, canvas.height, p.card, activePage);
     };
     img.onerror = function () { ctx.clearRect(0, 0, canvas.width, canvas.height); };
-    img.src = p.image;
+    img.src = pages[activePage];
   }
 
   function roundRect(ctx, x, y, w, hh, r) {
@@ -416,7 +581,7 @@
     ctx.closePath();
   }
 
-  function redPen(ctx, W, H, card) {
+  function redPen(ctx, W, H, card, page) {
     var unit = W / 900;
     ctx.save();
     ctx.strokeStyle = 'rgba(191,58,43,0.85)';
@@ -426,6 +591,7 @@
 
     card.questions.forEach(function (q) {
       if (!q.box) return;
+      if ((q.page || 0) !== page) return;
       var x = q.box.x * W, y = q.box.y * H, w = q.box.w * W, hh = q.box.h * H;
       var lost = Math.round((q.marksTotal - q.marksAwarded) * 10) / 10;
 
@@ -436,14 +602,12 @@
       ctx.stroke();
       ctx.restore();
 
-      /* the mark, at the right edge of the answer */
       var fs = Math.round(21 * unit);
       ctx.font = 'italic 600 ' + fs + 'px "Segoe Script","Bradley Hand","Comic Sans MS",cursive';
       ctx.textAlign = 'right';
       var label = lost > 0 ? '−' + fmt(lost) : '✓';
       ctx.fillText(label, x + w - 6 * unit, y + fs + 2 * unit);
 
-      /* what it cost, under the answer, in red pen */
       if (lost > 0) {
         var why = '';
         for (var i = 0; i < q.steps.length; i++) {
@@ -514,14 +678,45 @@
     });
   }
 
+  $('retryBtn').addEventListener('click', retryFailed);
+
+  /* Marking can vary a little between runs. This runs it again on the same pages. */
+  $('remarkBtn').addEventListener('click', function () {
+    var p = activePaper();
+    if (!p) return;
+    var key = (state.settings.apiKey || '').trim();
+    if (!key) { status('Marking again needs your key.', 'err'); return; }
+    var pages = pagesOf(p);
+    var list = pages.map(function (url, i) { return { url: url, page: i }; });
+    var btn = this;
+    btn.disabled = true;
+    status('Marking again…', 'busy');
+    markPages(list, p.questions, function (n, total) {
+      status('Marking again: page ' + n + ' of ' + total + '…', 'busy');
+    }).then(function (out) {
+      btn.disabled = false;
+      if (!out.raw.length) { status('Nothing could be read this time. The marks are unchanged.', 'err'); return; }
+      p.raw = out.raw;
+      p.card = PF.mark.normalize({ questions: out.raw }, p.questions);
+      p.failedPages = out.failed.map(function (f) { return f.page; });
+      save(); renderAll();
+      status('Marked again. Same paper, a second opinion.', 'ok');
+    }).catch(function (err) {
+      btn.disabled = false;
+      status(err.message || 'Marking again failed.', 'err');
+    });
+  });
+
   /* ---------- start ---------- */
   $('subject').value = state.draft.subject || '';
   $('chapter').value = state.draft.chapter || '';
-  if (state.draft.image) {
+  if (state.draft.pages && state.draft.pages.length) {
     $('thumb').hidden = false;
     $('drop').hidden = true;
-    $('preview').src = state.draft.image;
-    $('imgBadge').textContent = state.draft.imageName || (state.draft.imageKind === 'path' ? 'Sample sheet' : 'Photo');
+    $('preview').src = state.draft.pages[0];
+    $('imgBadge').textContent = state.draft.pages.length > 1
+      ? ('PDF · ' + state.draft.pages.length + ' pages')
+      : (state.draft.pageName || 'Photo');
   }
   renderQuestions();
   renderAll();

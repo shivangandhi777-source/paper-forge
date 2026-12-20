@@ -112,6 +112,13 @@ input:focus,select:focus,textarea:focus{outline:2px solid rgba(191,58,43,.25);ou
 .adjustnote{background:#f6f1e6;border-left:3px solid var(--line);padding:8px 12px;border-radius:0 8px 8px 0;margin:14px 0 4px}
 .stepmark{width:62px;padding:3px 7px;font-size:13px;text-align:right;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
 
+/* pdf + pages */
+.filebtn{display:inline-flex;align-items:center;cursor:pointer;font-size:inherit}
+.pagenav{display:flex;align-items:center;gap:10px;margin:0 0 10px}
+.pagenav button{padding:4px 12px}
+.pagelabel{font-size:13px;color:var(--ink-3)}
+.qpage{font-size:11px;color:var(--ink-3);background:#f1ebdd;border-radius:99px;padding:2px 8px;font-weight:600;letter-spacing:.02em}
+
 /* canvas */
 .canvaswrap{background:#efe8d9;border-radius:12px;padding:8px;overflow:auto}
 #sheet{display:block;width:100%;height:auto;border-radius:8px;background:#fff}
