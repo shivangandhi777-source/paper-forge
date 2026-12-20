@@ -61,6 +61,10 @@ No links and no video: they add failure modes and buy nothing here.
 
 **3. Patch the gaps.** The lost marks become a schedule: reteach today, practice tomorrow, a timed retest in three days, a mixed set in a week, a final check at the end of the runway you choose.
 
+**4. Practice them.** A timed second attempt at the questions that cost you marks, then a Gap Closed card: marks recovered, out of how many, and the sub-topics still open.
+
+The footer's **How it works** link says all of this plainly in one panel, for anyone who wants the engineering rather than the pitch.
+
 ## What makes it more than a wrapper
 
 - **Step marking against the scheme you give it**, not a single score out of ten. A lost mark becomes a named gap rather than "8 out of 12".
@@ -71,6 +75,8 @@ No links and no video: they add failure modes and buy nothing here.
 - **The patch ladder**, built from the loss rather than a generic timetable, at 1, 3, 7, 14 or 30 days. A short runway is triage: only the biggest losses get a slot.
 - **Practice**, on the same lost sub-topics: a timed second attempt at the questions that cost you marks, filtered by subject, chapter or sub-topic, checked against the same scheme. The clock is the exam's own, a minute and a half a mark. No model call, because the questions and the scheme are already on the paper.
 - **Pages stay pages.** On a PDF, each question carries the page it was found on, the red pen draws only on that page, and a page with nothing on it is not an error.
+- **Slips and gaps, told apart.** Every lost step is tagged as a slip (a sign dropped, a unit missing, a number misread, arithmetic with the right method) or a gap (the wrong formula, a missing theorem, a method that does not apply). The scorecard shows the split as one bar: "5 marks lost: 0.5 slips, 4.5 concept gaps". That is the difference between fixing a habit and relearning a chapter.
+- **The plan leaves the app.** Print it, or download it as Markdown: the score, what cost you marks, the dated plan as checkboxes, and an error log split under slips and gaps.
 - **Sub-topic naming.** Every step is tagged with the idea it tests (`stretching a wire`, `parallel combination`, `sign convention`), which is what makes both the patch and the quiz possible.
 
 ## Architecture
@@ -117,7 +123,7 @@ The generator measures the rectangle around each answer, so the red pen on the s
 
 ## What is built, and what is next
 
-Built: the paper, the marking, the scorecard, the red pen, the patch ladder, timed practice on the gaps, and a way to overrule any mark.
+Built: the paper, the marking, the scorecard, the red pen with its reasons, slips versus gaps, the patch ladder, timed practice on the gaps, print and Markdown export, and a way to overrule any mark.
 
 Then **Practice**: a timed second attempt at the questions you lost marks on, filterable by subject, chapter or topic. It is the last step of the same workflow: photo, marks, what to fix, then practice it.
 
