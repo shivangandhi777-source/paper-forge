@@ -642,6 +642,61 @@
     ctx.restore();
   }
 
+  /* ---------- the plan, on paper or as a file ---------- */
+  function planMarkdown() {
+    var p = activePaper(), card = activeCard();
+    if (!p || !card || !lastPlan) return '';
+    var lines = [];
+    lines.push('# Paper Forge patch — ' + [p.subject, p.chapter].filter(Boolean).join(', '));
+    lines.push('');
+    lines.push('Score: **' + card.summary.awarded + ' / ' + card.summary.total + '** (' + card.summary.percent + '%)');
+    lines.push('Made on ' + new Date().toISOString().slice(0, 10) + ', runway ' + lastPlan.horizon + ' days, ' + lastPlan.totalMinutes + ' minutes in all.');
+    lines.push('');
+    lines.push('## What cost you marks');
+    if (!card.summary.concepts.length) lines.push('Nothing: no marks were lost.');
+    card.summary.concepts.forEach(function (c) {
+      lines.push('- **' + c.name + '** — ' + c.lost + ' of ' + c.total + ' marks, in ' + c.questions.join(', '));
+    });
+    lines.push('');
+    lines.push('## The plan');
+    lastPlan.days.forEach(function (d) {
+      lines.push('');
+      lines.push('### ' + d.label + ' — ' + d.weekday + ' ' + d.date + ' (' + d.minutes + ' min)');
+      d.tasks.forEach(function (t) {
+        lines.push('- [ ] **' + t.concept + '** · ' + t.actionTitle + ' (' + t.minutes + ' min) — ' + t.text);
+      });
+    });
+    lines.push('');
+    lines.push('## Error log');
+    card.questions.forEach(function (q) {
+      var lost = q.steps.filter(function (s) { return s.verdict !== 'correct'; });
+      if (!lost.length) return;
+      lines.push('');
+      lines.push('### ' + q.number + ' — ' + q.marksAwarded + '/' + q.marksTotal + ' · ' + String(q.text).slice(0, 160));
+      lost.forEach(function (s) {
+        lines.push('- ' + s.label + ' (' + s.marksAwarded + '/' + s.marksTotal + ', ' + s.concept + '): ' + (s.note || s.text || ''));
+      });
+    });
+    lines.push('');
+    lines.push('— Paper Forge, made in the browser. Nothing here left it except the page image.');
+    return lines.join('\n');
+  }
+
+  $('printPlan').addEventListener('click', function () { window.print(); });
+  $('savePlan').addEventListener('click', function () {
+    var md = planMarkdown();
+    if (!md) return;
+    var p = activePaper();
+    var name = 'paper-forge-patch' + (p && p.subject ? '-' + String(p.subject).toLowerCase().replace(/[^a-z0-9]+/g, '-') : '') + '.md';
+    var blob = new Blob([md], { type: 'text/markdown;charset=utf-8' });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  });
+
   $('redpen').addEventListener('change', drawSheet);
 
   /* Hover or tap a red box: the reason, tied to the scheme step that lost the mark. */
@@ -680,7 +735,8 @@
     tip.hidden = false;
     var wrap = $('canvaswrap');
     var left = Math.min(Math.max(8, hit.x / scaleX + 12), Math.max(8, rect.width - 300));
-    var top = Math.max(8, hit.y / scaleY - 10);
+    var below = (hit.y + hit.h) / scaleY + 8;
+    var top = (below + 90 < rect.height) ? below : Math.max(8, hit.y / scaleY - 86);
     tip.style.left = left + 'px';
     tip.style.top = top + 'px';
   }
@@ -694,6 +750,8 @@
   }, { passive: true });
 
   /* ---------- the patch ---------- */
+  var lastPlan = null;
+
   function renderPatch() {
     var card = activeCard();
     if (!card) return;
@@ -720,6 +778,8 @@
     $('patchLine').textContent = plan.days.length
       ? plan.days.length + (plan.days.length === 1 ? ' sitting' : ' sittings') + ', ' + plan.totalMinutes + ' minutes in all, on ' + plan.covered.length + (plan.covered.length === 1 ? ' concept' : ' concepts') + (plan.triage ? '. Triage: the other losses wait for a longer runway.' : '.')
       : 'Nothing to schedule: no marks were lost.';
+
+    lastPlan = plan;
 
     var wrap = $('patchDays');
     wrap.innerHTML = '';
@@ -776,6 +836,9 @@
 
   /* ---------- start ---------- */
   PF.quiz.wire();
+  $('howBtn').addEventListener('click', function () { var d = $('how'); if (d && d.showModal) d.showModal(); });
+  $('howClose').addEventListener('click', function () { var d = $('how'); if (d) d.close(); });
+  $('how').addEventListener('click', function (e) { if (e.target === this) this.close(); });
   $('subject').value = state.draft.subject || '';
   $('chapter').value = state.draft.chapter || '';
   if (state.draft.pages && state.draft.pages.length) {

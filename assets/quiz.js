@@ -202,26 +202,60 @@
   function finish() {
     var t = checkTotals();
     var pct = t.all > 0 ? Math.round((t.got / t.all) * 100) : 0;
-    $('pfResult').textContent = 'You recovered ' + t.got + ' of ' + t.all + ' marks, ' + pct + '%. ' +
-      (pct >= 80 ? 'That is the sub-topic back. Keep the next patch date and it stays.'
-        : pct >= 50 ? 'Half back. The steps you did not tick are the ones the next patch sitting should start with.'
-        : 'Worth another sitting before the next patch date. Start with the first step you did not tick.');
 
-    var open = [];
+    /* Which sub-topics came back, and which did not. */
+    var open = [], closed = [];
+    run.items.forEach(function (it, qi) {
+      it.topics.forEach(function (topic) { if (closed.indexOf(topic) < 0) closed.push(topic); });
+    });
     Array.prototype.forEach.call($('pfCheckList').querySelectorAll('input[type=checkbox]'), function (cb) {
       if (cb.checked) return;
       var it = run.items[Number(cb.dataset.qi)];
       var s = it.steps[Number(cb.dataset.si)];
       if (open.indexOf(s.concept) < 0) open.push(s.concept);
     });
-    var left = $('pfLeft');
-    left.innerHTML = '';
-    if (open.length) {
-      var p = document.createElement('p');
-      p.className = 'hint';
-      p.textContent = 'Still open: ' + open.join(', ') + '. They are already in the patch.';
-      left.appendChild(p);
+    closed = closed.filter(function (c) { return open.indexOf(c) < 0; });
+
+    var verdict = pct >= 80 ? 'That sub-topic is back.'
+      : pct >= 50 ? 'Half back. Start the next sitting with the first step you did not tick.'
+      : 'Worth another sitting before the next patch date.';
+
+    var box = $('pfGap');
+    box.innerHTML = '';
+    var top = document.createElement('div');
+    top.className = 'gapbig';
+    top.innerHTML = '<b>' + t.got + '</b><span>of ' + t.all + ' marks recovered · ' + pct + '%</span>';
+    box.appendChild(top);
+    var v = document.createElement('p');
+    v.className = 'gapsay';
+    v.textContent = verdict;
+    box.appendChild(v);
+
+    if (closed.length) {
+      var h1 = document.createElement('p');
+      h1.className = 'gaplabel';
+      h1.textContent = 'Closed';
+      box.appendChild(h1);
+      var ul = document.createElement('ul');
+      ul.className = 'gaplist ok';
+      closed.forEach(function (c) { var li = document.createElement('li'); li.textContent = c; ul.appendChild(li); });
+      box.appendChild(ul);
     }
+    if (open.length) {
+      var h2 = document.createElement('p');
+      h2.className = 'gaplabel';
+      h2.textContent = 'Still open';
+      box.appendChild(h2);
+      var ul2 = document.createElement('ul');
+      ul2.className = 'gaplist open';
+      open.forEach(function (c) { var li = document.createElement('li'); li.textContent = c; ul2.appendChild(li); });
+      box.appendChild(ul2);
+      var note = document.createElement('p');
+      note.className = 'hint small';
+      note.textContent = 'They are already in the patch.';
+      box.appendChild(note);
+    }
+    $('pfResult').textContent = '';
     showPhase('done');
   }
 

@@ -217,3 +217,33 @@ footer{max-width:900px;margin:0 auto;padding:0 clamp(16px,4vw,48px) 48px;color:v
   .clock{font-size:18px}
   .filters .field{min-width:0}
 }
+
+/* print: the plan on its own, no chrome, no red pen photo */
+@media print{
+  .tabs,.stages,footer,.noprint,#tab-paper,#tab-marks,#tab-practice,.horizons{display:none !important}
+  body{background:#fff}
+  .card{box-shadow:none;border:0;padding:0 0 14px}
+  #patchDays .day{break-inside:avoid;page-break-inside:avoid}
+  a[href]:after{content:""}
+}
+
+/* the gap-closed card */
+.gapbig{display:flex;align-items:baseline;gap:12px;margin:6px 0 10px}
+.gapbig b{font-size:44px;line-height:1;letter-spacing:-.02em}
+.gapbig span{color:var(--ink-2);font-size:15px}
+.gapsay{color:var(--ink-2);margin:0 0 12px}
+.gaplabel{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-3);margin:12px 0 6px}
+.gaplist{margin:0;padding-left:18px}
+.gaplist li{margin:3px 0;font-size:14.5px}
+.gaplist.ok li::marker{color:var(--green)}
+.gaplist.open li::marker{color:var(--red)}
+
+/* how it works */
+.linky{background:none;border:0;padding:0;color:var(--ink);text-decoration:underline;text-underline-offset:3px;font:inherit;cursor:pointer}
+.linky:hover{color:var(--red)}
+.how{max-width:660px;width:calc(100% - 32px);border:1px solid var(--line);border-radius:16px;padding:26px 28px;background:var(--card);color:var(--ink);box-shadow:0 30px 80px rgba(0,0,0,.28)}
+.how::backdrop{background:rgba(24,20,16,.45)}
+.howhead{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:6px}
+.how h2{font-size:20px;margin:0}
+.how h3{font-size:15px;margin:18px 0 4px}
+.how p{margin:0 0 6px;color:var(--ink-2);font-size:14.5px;line-height:1.55}
