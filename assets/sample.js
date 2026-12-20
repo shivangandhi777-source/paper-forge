@@ -6,9 +6,9 @@
 
   var BOXES = {
     Q1: { x: 0.0871, y: 0.2867, w: 0.85, h: 0.1217 },
-    Q2: { x: 0.0871, y: 0.505, w: 0.85, h: 0.085 },
-    Q3: { x: 0.0871, y: 0.6867, w: 0.85, h: 0.0483 },
-    Q4: { x: 0.0871, y: 0.8033, w: 0.85, h: 0.1217 }
+    Q2: { x: 0.0871, y: 0.505, w: 0.85, h: 0.1217 },
+    Q3: { x: 0.0871, y: 0.7233, w: 0.85, h: 0.0808 },
+    Q4: { x: 0.0871, y: 0.8725, w: 0.85, h: 0.1175 }
   };
 
   var questions = [
@@ -35,7 +35,7 @@
   ];
 
   var card = {
-    notes: 'Q1 is clean. Q2 and Q3 are the same mistake twice: the right rule for a different circuit. Q4 lost half a mark on the sign convention.',
+    notes: 'Q1 is clean. In Q2 the right answer was written, crossed out, and replaced with the wrong one: 12 x 9 became 12 x 3. Q3 uses the series rule on a parallel circuit, and only the formula is worth a mark. Q4 loses the sign-convention mark: the line stops at "sign convention ...".',
     questions: [
       {
         number: 'Q1', box: BOXES.Q1,

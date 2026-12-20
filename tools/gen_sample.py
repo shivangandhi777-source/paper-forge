@@ -48,26 +48,60 @@ rnd = random.Random(7)
 
 
 def hand_block(lines, x, y, size=30, width=1020, seed=1):
-    """Draw jittered, slightly rotated words so it reads as handwriting, not print."""
+    """Draw jittered, slightly rotated words so it reads as handwriting, not print.
+    A line may be a dict: {"t": text, "strike": True} is written, then crossed out;
+    {"t": text, "size": 25} is written smaller, the way a student squeezes in a fix."""
     r = random.Random(seed)
-    font = ImageFont.truetype(F_HAND, size)
     cy = y
     for line in lines:
+        strike = False
+        lsize = size
+        if isinstance(line, dict):
+            strike = bool(line.get("strike"))
+            lsize = int(line.get("size", size))
+            line = line["t"]
+        font = ImageFont.truetype(F_HAND, lsize + r.randint(-1, 2))
         cx = x
+        line_top = cy
+        line_bottom = cy + lsize
         for word in line.split(" "):
             bb = d.textbbox((0, 0), word, font=font)
             ww, wh = bb[2] - bb[0], bb[3] - bb[1]
             tile = Image.new("RGBA", (ww + 16, wh + 22), (0, 0, 0, 0))
             td = ImageDraw.Draw(tile)
             td.text((8 - bb[0], 10 - bb[1]), word, font=font, fill=BLUE + (255,))
-            tile = tile.rotate(r.uniform(-3.6, 3.6), resample=Image.BICUBIC, expand=1)
-            im.paste(tile, (int(cx), int(cy + r.uniform(-1.8, 1.8))), tile)
-            cx += ww + r.uniform(8, 13)
+            tile = tile.rotate(r.uniform(-4.2, 4.2), resample=Image.BICUBIC, expand=1)
+            im.paste(tile, (int(cx), int(cy + r.uniform(-2.4, 2.4))), tile)
+            cx += ww + r.uniform(7, 14)
             if cx > x + width - 70:
                 cx = x
-                cy += size + 14
-        cy += size + 14
+                cy += lsize + 14
+                line_bottom = cy
+        if strike:
+            # the student's own pen through it: two passes, not a ruled line
+            for k in range(2):
+                pts = []
+                step = 12
+                px = x - 4
+                while px < min(cx, x + width - 20):
+                    pts.append((px, line_top + 12 + r.uniform(-3.5, 3.5) + k * 3))
+                    px += step
+                if len(pts) > 1:
+                    d.line(pts, fill=(38, 40, 52), width=2)
+        cy += lsize + 14
     return cy
+
+
+def scrawl(x, y, seed=5):
+    """A small impatient squiggle in the margin."""
+    r = random.Random(seed)
+    pts = []
+    px, py = x, y
+    for i in range(26):
+        px += r.uniform(1.5, 4.5)
+        py += r.uniform(-7, 7)
+        pts.append((px, py))
+    d.line(pts, fill=BLUE, width=2)
 
 
 QUESTIONS = [
@@ -79,15 +113,17 @@ QUESTIONS = [
     dict(number="Q2", marks=3,
          text="A wire of resistance 12 ohm is stretched uniformly to three times its original length. Find its new resistance.",
          lines=["Volume stays the same, so R is proportional to L.",
+                {"t": "R = 12 x 9 = 108 ohm", "strike": True},
                 "New R = 12 x 3 = 36 ohm"]),
     dict(number="Q3", marks=2,
          text="Two resistors of 4 ohm and 6 ohm are connected in parallel. Find their equivalent resistance.",
-         lines=["R = R1 + R2 = 4 + 6 = 10 ohm"]),
+         lines=["R = R1 + R2 = 4 + 6 = 10 ohm",
+                {"t": "or 1/R = 1/4 + 1/6 ?", "size": 25}]),
     dict(number="Q4", marks=3,
          text="State Kirchhoff's junction rule and write it in mathematical form.",
          lines=["At a junction the total current entering is equal to the",
                 "total current leaving it.  Sum I(in) = Sum I(out)",
-                "I take entering as positive."]),
+                {"t": "sign convention ... ", "size": 25}]),
 ]
 
 fq = ImageFont.truetype(F_PRINT, 24)
@@ -126,6 +162,7 @@ for i, q in enumerate(QUESTIONS):
     )
     y = ans_bottom + 46
 
+scrawl(MARGIN - 34, y - 90, seed=11)
 d.text((MARGIN, y + 6), "— end of paper —", font=ImageFont.truetype(F_PRINT_R, 20), fill=(120, 114, 104))
 
 # a little photo character: soft vignette
