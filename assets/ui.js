@@ -410,8 +410,7 @@
   function retryFailed() {
     var p = activePaper();
     if (!p || !p.failedPages || !p.failedPages.length) return;
-    var key = (state.settings.apiKey || '').trim();
-    if (!key) { status('Retrying needs your key.', 'err'); return; }
+    /* Retry through the same path the marking used: the shared service when there is no key. */
     var list = p.failedPages.map(function (i) { return { url: pagesOf(p)[i], page: i }; });
     status('Retrying ' + list.length + (list.length === 1 ? ' page' : ' pages') + '…', 'busy');
     markPages(list, p.questions, function (n, total) {
