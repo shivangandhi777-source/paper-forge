@@ -260,3 +260,8 @@ footer{max-width:900px;margin:0 auto;padding:0 clamp(16px,4vw,48px) 48px;color:v
 
 /* the linked card, when its box is under the cursor */
 .qcard.hl{border-color:var(--red);box-shadow:0 0 0 3px rgba(191,58,43,.12)}
+
+/* controls that sit on the dark scorecard */
+.scorecard .ghost{color:#efe7da;border-color:rgba(255,255,255,.28)}
+.scorecard .ghost:hover{color:#fff;border-color:rgba(255,255,255,.5)}
+.scorecard .hint.small{color:#cfc5b6}
