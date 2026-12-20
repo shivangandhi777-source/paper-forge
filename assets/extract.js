@@ -174,7 +174,7 @@
     }
     if (err && err.status === 413) return 'That image is too big for the free service. Try a smaller photo.';
     if (err && err.status === 415) return 'The service takes JPEG or PNG photos only.';
-    if (err && err.status === 0) return 'Could not reach the marking service. Check the connection, or add your own key.';
+    if (err && err.status === 0) return 'Could not reach the marking service. Check the connection, press "Load the sample sheet" to see the app working, or add your own key in settings.';
     return 'The marking service could not answer. The sample paper still works, and your own key always works.';
   }
 
