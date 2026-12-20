@@ -106,6 +106,12 @@ input:focus,select:focus,textarea:focus{outline:2px solid rgba(191,58,43,.25);ou
 .barbig span{display:block;height:100%;background:#f2d7a0;border-radius:99px;width:0;transition:width .5s ease}
 .scorecard .hint{color:#c9c2b4;margin:8px 0 0}
 
+/* the working, on the scorecard */
+.work{margin:8px 0 0;font-size:13.5px;color:#f0e9d8;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+.work em{display:block;font-style:normal;font-size:12px;color:#a9a294;margin-top:3px;font-family:-apple-system,sans-serif}
+.adjustnote{background:#f6f1e6;border-left:3px solid var(--line);padding:8px 12px;border-radius:0 8px 8px 0;margin:14px 0 4px}
+.stepmark{width:62px;padding:3px 7px;font-size:13px;text-align:right;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+
 /* canvas */
 .canvaswrap{background:#efe8d9;border-radius:12px;padding:8px;overflow:auto}
 #sheet{display:block;width:100%;height:auto;border-radius:8px;background:#fff}

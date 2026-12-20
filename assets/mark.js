@@ -63,9 +63,74 @@
     };
   }
 
-  function normalize(raw) {
-    var qs = (raw && Array.isArray(raw.questions)) ? raw.questions : [];
-    var questions = qs.map(normalizeQuestion);
+  function keyOf(label) {
+    var m = String(label || '').match(/\d+/);
+    return m ? m[0] : String(label || '').trim().toLowerCase();
+  }
+
+  function roundHalf(n) { return Math.round(n * 2) / 2; }
+
+  /* The question is worth what the student typed. If the model's split does not add up to
+     that, the split is rescaled here, in the app, not in the model. */
+  function fitTotals(steps, declaredMarks) {
+    if (!steps.length || !declaredMarks || declaredMarks <= 0) return steps;
+    var sum = steps.reduce(function (a, s) { return a + s.marksTotal; }, 0);
+    if (sum <= 0) return steps;
+    if (Math.abs(sum - declaredMarks) < 0.001) return steps;
+
+    steps.forEach(function (s) {
+      s.marksTotal = roundHalf((s.marksTotal * declaredMarks) / sum);
+      s.marksAwarded = clamp(s.marksAwarded, 0, s.marksTotal);
+    });
+
+    var drift = roundHalf(declaredMarks - steps.reduce(function (a, s) { return a + s.marksTotal; }, 0));
+    if (drift !== 0) {
+      var biggest = steps[0];
+      steps.forEach(function (s) { if (s.marksTotal > biggest.marksTotal) biggest = s; });
+      biggest.marksTotal = roundHalf(Math.max(0, biggest.marksTotal + drift));
+      biggest.marksAwarded = clamp(biggest.marksAwarded, 0, biggest.marksTotal);
+    }
+    steps.forEach(function (s) {
+      s.verdict = s.verdict === 'missing' ? 'missing' : (s.marksTotal > 0 && s.marksAwarded >= s.marksTotal) ? 'correct' : s.marksAwarded > 0 ? 'partial' : 'wrong';
+    });
+    return steps;
+  }
+
+  /**
+   * normalize(raw, declared)
+   * declared: the questions the student typed, with their marks. When given, they are the
+   * authority: the paper's total is their sum, every question is worth its declared marks,
+   * and a question the model skipped still appears, at zero.
+   */
+  function normalize(raw, declared) {
+    var got = ((raw && Array.isArray(raw.questions)) ? raw.questions : []).map(normalizeQuestion);
+    var questions;
+
+    if (Array.isArray(declared) && declared.length) {
+      var byKey = {};
+      got.forEach(function (q) { byKey[keyOf(q.number)] = q; });
+      questions = declared.map(function (d, i) {
+        var marks = Math.max(0, num(d.marks, 0));
+        var q = byKey[keyOf(d.number)] || got[i] || null;
+        if (!q) {
+          return {
+            id: 'q' + (i + 1), number: String(d.number || ('Q' + (i + 1))), text: String(d.text || ''),
+            marksAwarded: 0, marksTotal: round1(marks), box: null, steps: []
+          };
+        }
+        q.number = String(d.number || q.number);
+        if (d.text) q.text = String(d.text).slice(0, 800);
+        if (marks > 0) {
+          fitTotals(q.steps, marks);
+          q.marksTotal = round1(marks);
+        }
+        q.marksAwarded = round1(q.steps.reduce(function (a, s) { return a + s.marksAwarded; }, 0));
+        return q;
+      });
+    } else {
+      questions = got;
+    }
+
     return {
       questions: questions,
       notes: String((raw && raw.notes) || '').slice(0, 600),
@@ -105,6 +170,25 @@
     };
   }
 
+  /* A student changed a mark: the step's verdict and every total follow it. */
+  function setStepMark(step, value) {
+    step.marksAwarded = round1(clamp(num(value, 0), 0, step.marksTotal));
+    step.verdict = step.marksTotal > 0 && step.marksAwarded >= step.marksTotal ? 'correct'
+      : step.marksAwarded > 0 ? 'partial' : 'wrong';
+    return step;
+  }
+
+  function recompute(card) {
+    card.questions.forEach(function (q) {
+      q.marksAwarded = round1(q.steps.reduce(function (a, s) { return a + s.marksAwarded; }, 0));
+    });
+    card.summary = summarize(card.questions);
+    return card;
+  }
+
   root.PF = root.PF || {};
-  root.PF.mark = { normalize: normalize, summarize: summarize, normalizeBox: normalizeBox, round1: round1 };
+  root.PF.mark = {
+    normalize: normalize, summarize: summarize, normalizeBox: normalizeBox,
+    round1: round1, setStepMark: setStepMark, recompute: recompute, keyOf: keyOf
+  };
 })(typeof window !== 'undefined' ? window : globalThis);

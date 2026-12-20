@@ -24,6 +24,8 @@ The marking is one model call. Everything after it is the app:
 - **The red pen on the photo.** The model returns the rectangle around each answer, and the app draws on the photograph itself: a ring around the answer, the mark lost at its edge, and the sub-topic written under it in red. This is the part a student actually reads.
 - **The patch ladder.** Spaced work built from the loss, not from a generic timetable: reteach, practice, retest, mix, final check, at 1, 3, 7, 14 or 30 days. Short runways triage: only the biggest losses get a slot.
 - **Sub-topic naming.** Every step is tagged with the concept it tests (`stretching a wire`, `parallel combination`, `sign convention`), which is what makes both the patch and the later quiz possible.
+- **The arithmetic is the app's, not the model's.** The model reads the handwriting and proposes a split of the scheme. The marks the paper is worth are the ones you typed, every total is a sum computed here, and the scorecard shows the working: `2 + 0.5 + 0 + 2.5 = 5 of 10`. A model that returns a wrong total, or skips a question entirely, changes nothing.
+- **You can disagree with a mark.** Each step's mark is an input. Change it and the verdict, the totals, the red pen and the patch all follow your number. The wording is what an examiner would likely give, never a verdict on you.
 
 ## Try it
 
@@ -68,9 +70,11 @@ The generator also measures the rectangle around each answer, so the red pen on 
 
 Built: the paper, the marking, the scorecard, the red pen, the patch ladder.
 
-Next, in this order: a solo timed quiz drawn from the sub-topics you lost marks on (filterable by subject, chapter or topic); a syllabus planner that takes a syllabus and a target grade and lays out the chapters using CBSE weightage for classes 9 to 12.
+Next: a solo timed quiz drawn from the sub-topics you lost marks on, filterable by subject, chapter or topic, which is the last step of the same workflow: photo, marks, what to fix, then practise it.
 
-Not planned, on purpose: accounts, logins, teacher dashboards, anything that needs a server.
+Dropped on purpose: a syllabus planner. One problem solved cleanly beats four features that half work.
+
+Not planned either: accounts, logins, teacher dashboards.
 
 ## Files
 

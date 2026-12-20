@@ -154,7 +154,7 @@
       }
       var raw = parseJson(text);
       if (!raw) throw new Error('The model did not return JSON. Press mark again.');
-      var card = root.PF.mark.normalize(raw);
+      var card = root.PF.mark.normalize(raw, opts.questions);
       if (!card.questions.length) throw new Error('The model returned no questions. Check the question list and try again.');
       return card;
     }, function (err) {

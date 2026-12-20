@@ -249,7 +249,7 @@
     if (!key) {
       if (state.draft.sample) {
         status('Marking the sample sheet…', 'busy');
-        setTimeout(function () { done(PF.mark.normalize(PF.sample.card), true); }, 350);
+        setTimeout(function () { done(PF.mark.normalize(PF.sample.card, PF.sample.questions), true); }, 350);
       } else {
         status('No key yet. Add a Gemini key above, or press "Load the sample sheet" to try the whole flow without one.', 'err');
         btn.disabled = false;
@@ -308,7 +308,11 @@
     if (p.chapter) bits.push(p.chapter);
     if (p.sample) bits.push('sample sheet');
     $('scoreLine').textContent = bits.join(' · ');
+    $('scoreWork').textContent = p.card.questions.map(function (q) { return fmt(q.marksAwarded); }).join(' + ')
+      + ' = ' + fmt(s.awarded) + ' of ' + fmt(s.total) + '. ';
   }
+
+  var LABEL = { correct: 'kept', partial: 'part', wrong: 'lost', missing: 'not seen' };
 
   function renderQuestionsMarks() {
     var wrap = $('qmarks');
@@ -324,12 +328,30 @@
       var list = h('ul', 'steps');
       q.steps.forEach(function (s) {
         var li = h('li', 'step');
-        li.appendChild(h('span', 'verdict v-' + s.verdict, s.verdict === 'missing' ? 'missing' : s.verdict));
+        li.appendChild(h('span', 'verdict v-' + s.verdict, LABEL[s.verdict] || s.verdict));
         var body = h('div', 'steptext');
         body.appendChild(document.createTextNode(s.text || s.label));
         body.appendChild(h('span', 'concept', s.concept + (s.note ? ' · ' + s.note : '')));
         li.appendChild(body);
-        li.appendChild(h('span', 'stepmarks', fmt(s.marksAwarded) + '/' + fmt(s.marksTotal)));
+
+        var marks = h('span', 'stepmarks');
+        var input = h('input');
+        input.type = 'number';
+        input.min = '0';
+        input.max = String(s.marksTotal);
+        input.step = '0.5';
+        input.value = fmt(s.marksAwarded);
+        input.className = 'stepmark';
+        input.setAttribute('aria-label', 'Marks for this step');
+        input.addEventListener('change', function () {
+          PF.mark.setStepMark(s, this.value);
+          PF.mark.recompute(p.card);
+          save();
+          renderAll();
+        });
+        marks.appendChild(input);
+        marks.appendChild(document.createTextNode(' / ' + fmt(s.marksTotal)));
+        li.appendChild(marks);
         list.appendChild(li);
       });
       card.appendChild(list);

@@ -23,7 +23,6 @@
     <button role="tab" data-tab="marks" aria-selected="false">Marks</button>
     <button role="tab" data-tab="patch" aria-selected="false">Patch</button>
     <button role="tab" data-tab="practice" aria-selected="false" disabled title="Built this week">Practice</button>
-    <button role="tab" data-tab="plan" aria-selected="false" disabled title="Built this week">Plan</button>
   </nav>
 </header>
 
@@ -111,6 +110,7 @@
         <div class="scoremeta">
           <div class="barbig"><span id="scoreBar"></span></div>
           <p id="scoreLine" class="hint small"></p>
+          <p class="work"><span id="scoreWork"></span><em>added up here, in the app: the model never returns these numbers</em></p>
         </div>
       </div>
 
@@ -123,10 +123,11 @@
         <p class="hint small">Drawn from the boxes the model returns for each answer, so it lands on the marks you actually lost.</p>
       </div>
 
+      <p class="hint adjustnote">The marks are what an examiner would likely give, not a verdict. Think one is unfair? Change it: the totals, the red pen and the patch all follow your number.</p>
       <div id="qmarks"></div>
 
       <div class="card">
-        <h2>What cost you marks</h2>
+        <h2>Where the marks went</h2>
         <div id="concepts" class="concepts"></div>
         <div class="row">
           <button class="primary" data-goto="patch">Build the patch →</button>
