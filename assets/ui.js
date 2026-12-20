@@ -458,10 +458,13 @@
     if (p.chapter) bits.push(p.chapter);
     if (p.sample) bits.push('sample sheet');
     if (pagesOf(p).length > 1) bits.push(pagesOf(p).length + ' pages');
+    if (p.failedPages && p.failedPages.length && !p.partialAccepted) bits.push('partial: ' + (pagesOf(p).length - p.failedPages.length) + ' of ' + pagesOf(p).length + ' pages marked, not a final score');
     $('scoreLine').textContent = bits.join(' · ');
     $('scoreWork').textContent = p.card.questions.map(function (q) { return fmt(q.marksAwarded); }).join(' + ')
       + ' = ' + fmt(s.awarded) + ' of ' + fmt(s.total) + '. ';
     renderSlipBar(s);
+
+    renderPartial(p);
 
     var retry = $('retryBtn');
     if (p.failedPages && p.failedPages.length) {
@@ -584,6 +587,9 @@
     } else {
       lines.push('No marks lost.');
     }
+    if (p.failedPages && p.failedPages.length) {
+      lines.push('Note: ' + (pagesOf(p).length - p.failedPages.length) + ' of ' + pagesOf(p).length + ' pages marked; page ' + p.failedPages.map(function (i) { return i + 1; }).join(', ') + ' was not marked.');
+    }
     lines.push('Plan: ' + (lastPlan ? lastPlan.days.length + ' sittings over ' + lastPlan.horizon + ' days, ' + lastPlan.totalMinutes + ' minutes' : 'not built yet'));
     return lines.join('\n');
   }
@@ -606,6 +612,26 @@
       ta.remove();
     }
   }
+
+  /* A total that is missing pages must never look like a final score. */
+  function renderPartial(p) {
+    var card = $('partialCard');
+    var failed = p.failedPages || [];
+    var total = pagesOf(p).length || 1;
+    if (!failed.length) { card.hidden = true; return; }
+    card.hidden = false;
+    var marked = total - failed.length;
+    var pages = failed.map(function (i) { return i + 1; }).join(', ');
+    $('partialHead').textContent = p.partialAccepted ? 'Partial result, accepted by you' : 'Not every page was marked';
+    $('partialLine').textContent = p.partialAccepted
+      ? 'You accepted a partial result: ' + marked + ' of ' + total + ' pages marked, page ' + pages + ' missing. The totals below are for the pages that were marked only.'
+      : marked + ' of ' + total + ' pages were marked. Page ' + pages + ' could not be marked, so this is not a final score yet. Retry those pages, or accept a partial result knowing the total covers only ' + marked + ' of ' + total + ' pages.';
+    $('partialRetry').hidden = false;
+    $('partialAccept').hidden = !!p.partialAccepted;
+    $('scoreAwarded').textContent = fmt(s0(p)) + (p.partialAccepted ? '' : '*');
+  }
+
+  function s0(p) { return p.card.summary.awarded; }
 
   function renderSlipBar(sum) {
     var wrap = $('slipWrap');
@@ -748,6 +774,10 @@
     lines.push('');
     lines.push('Score: **' + card.summary.awarded + ' / ' + card.summary.total + '** (' + card.summary.percent + '%)');
     lines.push('Made on ' + new Date().toISOString().slice(0, 10) + ', runway ' + lastPlan.horizon + ' days, ' + lastPlan.totalMinutes + ' minutes in all.');
+    if (p.failedPages && p.failedPages.length) {
+      lines.push('');
+      lines.push('> ' + (pagesOf(p).length - p.failedPages.length) + ' of ' + pagesOf(p).length + ' pages were marked. Page ' + p.failedPages.map(function (i) { return i + 1; }).join(', ') + ' could not be marked, so these marks cover the marked pages only.');
+    }
     lines.push('');
     lines.push('## What cost you marks');
     if (!card.summary.concepts.length) lines.push('Nothing: no marks were lost.');
@@ -910,6 +940,14 @@
   }
 
   $('retryBtn').addEventListener('click', retryFailed);
+  $('partialRetry').addEventListener('click', retryFailed);
+  $('partialAccept').addEventListener('click', function () {
+    var p = activePaper();
+    if (!p) return;
+    p.partialAccepted = true;
+    save(); renderAll();
+    status('Partial result accepted. The total covers the pages that were marked.', 'ok');
+  });
 
   /* Marking can vary a little between runs. This runs it again on the same pages. */
   $('remarkBtn').addEventListener('click', function () {

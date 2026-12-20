@@ -18,15 +18,15 @@
   }
 
   /* Split "1 mark: ... 1 mark: ..." into steps the check phase can tick. */
-  function stepsFromScheme(scheme, marks) {
+  function stepsFromScheme(scheme, marks, topic) {
     var out = [];
     String(scheme || '').split(/\n|(?=\b\d+\s*marks?\s*:)/i).forEach(function (line) {
       var t = String(line || '').trim();
       if (!t) return;
       var m = t.match(/^(\d+(?:\.\d+)?)\s*marks?\s*:\s*(.+)$/i);
-      if (m) out.push({ label: 'Step ' + (out.length + 1), text: m[2].trim(), marksTotal: Number(m[1]), marksAwarded: 0, concept: '', kind: 'gap', note: '' });
+      if (m) out.push({ label: 'Step ' + (out.length + 1), text: m[2].trim(), marksTotal: Number(m[1]), marksAwarded: 0, concept: topic || 'this sub-topic', kind: 'gap', note: '' });
     });
-    if (!out.length) out.push({ label: 'Answer', text: 'The whole answer, worth ' + marks + ' marks.', marksTotal: marks, marksAwarded: 0, concept: '', kind: 'gap', note: '' });
+    if (!out.length) out.push({ label: 'Answer', text: 'The whole answer, worth ' + marks + ' marks.', marksTotal: marks, marksAwarded: 0, concept: topic || 'this sub-topic', kind: 'gap', note: '' });
     return out;
   }
 
@@ -209,7 +209,7 @@
       var shown = (it.gen && it.gen.text) ? it.gen.text : it.text;
       h.textContent = shown.length > 120 ? shown.slice(0, 118) + '…' : shown;
       wrap.appendChild(h);
-      var steps = (it.gen && it.gen.text && it.gen.scheme) ? stepsFromScheme(it.gen.scheme, it.gen.marks || it.marksTotal) : it.steps;
+      var steps = (it.gen && it.gen.text && it.gen.scheme) ? stepsFromScheme(it.gen.scheme, it.gen.marks || it.marksTotal, it.topics[0]) : it.steps;
       it.checkSteps = steps;
       steps.forEach(function (s, si) {
         var row = document.createElement('label');
@@ -269,25 +269,29 @@
     });
     closed = closed.filter(function (c) { return open.indexOf(c) < 0; });
 
-    var verdict = pct >= 80 ? 'That sub-topic is back.'
-      : pct >= 50 ? 'Half back. Start the next sitting with the first step you did not tick.'
-      : 'Worth another sitting before the next patch date.';
+    var verdict = pct >= 80 ? 'By your own ticking, that sub-topic is back.'
+      : pct >= 50 ? 'By your own ticking, half back. Start the next sitting with the first step you did not tick.'
+      : 'By your own ticking, worth another sitting before the next patch date.';
 
     var box = $('pfGap');
     box.innerHTML = '';
     var top = document.createElement('div');
     top.className = 'gapbig';
-    top.innerHTML = '<b>' + t.got + '</b><span>of ' + t.all + ' marks recovered · ' + pct + '%</span>';
+    top.innerHTML = '<b>' + t.got + '</b><span>of ' + t.all + ' marks, ticked by you · ' + pct + '%</span>';
     box.appendChild(top);
     var v = document.createElement('p');
     v.className = 'gapsay';
     v.textContent = verdict;
     box.appendChild(v);
+    var honest = document.createElement('p');
+    honest.className = 'hint small';
+    honest.textContent = 'This is self-reported: you ticked the steps you got. Paper Forge has not re-marked your new answer. Marking the second attempt is the next thing to build, and until then take this card as your own check, not a score.';
+    box.appendChild(honest);
 
     if (closed.length) {
       var h1 = document.createElement('p');
       h1.className = 'gaplabel';
-      h1.textContent = 'Closed';
+      h1.textContent = 'Ticked as recovered';
       box.appendChild(h1);
       var ul = document.createElement('ul');
       ul.className = 'gaplist ok';
