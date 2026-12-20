@@ -39,7 +39,7 @@
       verdict: verdict,
       marksAwarded: round1(awarded),
       marksTotal: round1(total),
-      concept: String(s.concept || '').trim().slice(0, 60) || 'Unlabelled',
+      concept: String(s.concept || '').trim().slice(0, 60) || 'Unlabeled',
       note: String(s.note || '').slice(0, 300)
     };
   }

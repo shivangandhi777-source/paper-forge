@@ -59,7 +59,7 @@ No links and no video: they add failure modes and buy nothing here.
 
 **2. Mark it step by step.** You type the question and how the marks are split. Paper Forge returns a scorecard: one row per step, a verdict, the marks kept and lost, the sub-topic that step tests, and one line on why.
 
-**3. Patch the gaps.** The lost marks become a schedule: reteach today, practise tomorrow, a timed retest in three days, a mixed set in a week, a final check at the end of the runway you choose.
+**3. Patch the gaps.** The lost marks become a schedule: reteach today, practice tomorrow, a timed retest in three days, a mixed set in a week, a final check at the end of the runway you choose.
 
 ## What makes it more than a wrapper
 
@@ -119,7 +119,7 @@ The generator measures the rectangle around each answer, so the red pen on the s
 
 Built: the paper, the marking, the scorecard, the red pen, the patch ladder, timed practice on the gaps, and a way to overrule any mark.
 
-Next: a solo timed quiz drawn from the sub-topics you lost marks on, filterable by subject, chapter or topic. It is the last step of the same workflow: photo, marks, what to fix, then practise it.
+Then **Practice**: a timed second attempt at the questions you lost marks on, filterable by subject, chapter or topic. It is the last step of the same workflow: photo, marks, what to fix, then practice it.
 
 Dropped on purpose: a syllabus planner. One problem solved cleanly beats four features that half work.
 
