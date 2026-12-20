@@ -205,7 +205,6 @@
     var file = e.target.files[0];
     if (!file) return;
     var key = (state.settings.apiKey || '').trim();
-    if (!key) { status('Reading a question paper is a model call, so it needs your key. Add it below.', 'err'); return; }
     status('Reading the question paper…', 'busy');
     PF.pdf.pages(file, function (n, total) { status('Rendering page ' + n + ' of ' + total + '…', 'busy'); })
       .then(function (out) {
@@ -361,14 +360,10 @@
       }
     }
 
-    if (!key) {
-      if (state.draft.sample) {
-        status('Marking the sample sheet…', 'busy');
-        setTimeout(function () { done(PF.mark.normalize(PF.sample.card, PF.sample.questions), true, null, null); }, 350);
-      } else {
-        status('No key yet. Add a Gemini key below, or press "Load the sample sheet" to try the whole flow without one.', 'err');
-        btn.disabled = false;
-      }
+    /* The sample is pre-marked, so it answers instantly with no call at all. */
+    if (state.draft.sample && state.draft.pages.length === 1 && !key) {
+      status('Marking the sample sheet…', 'busy');
+      setTimeout(function () { done(PF.mark.normalize(PF.sample.card, PF.sample.questions), true, null, null); }, 350);
       return;
     }
 
@@ -377,7 +372,7 @@
       var s = Math.round((Date.now() - t0) / 1000);
       if (btn.disabled) status((state.draft.pages.length > 1 ? 'Marking page by page' : 'Reading the handwriting and marking it step by step') + '… ' + s + 's', 'busy');
     }, 1000);
-    status('Reading the handwriting and marking it step by step…', 'busy');
+    status((key ? 'Reading the handwriting' : 'Reading the handwriting on the shared free service') + ' and marking it step by step…', 'busy');
 
     var list = state.draft.pages.map(function (url, i) { return { url: url, page: i }; });
     markPages(list, declared, function (n, total) {

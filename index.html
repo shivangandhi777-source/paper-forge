@@ -81,8 +81,8 @@
     <div class="card">
       <h2><span class="n">3</span> Mark it</h2>
       <div class="keyrow">
-        <label class="field grow">Gemini API key
-          <input id="apiKey" type="password" placeholder="AIza…" autocomplete="off" spellcheck="false">
+        <label class="field grow">Your own Gemini key <span class="opt">optional</span>
+          <input id="apiKey" type="password" placeholder="Leave empty to use the shared free service" autocomplete="off" spellcheck="false">
         </label>
         <label class="field">Model
           <select id="model">
@@ -91,7 +91,7 @@
           </select>
         </label>
       </div>
-      <p class="hint small">Free tier key from <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a>. It is saved in this browser only. Without a key, the sample sheet still marks itself so you can walk the whole flow.</p>
+      <p class="hint small">You do not need a key. Paper Forge marks through a small shared service that holds one, so a student never has to make an account or paste anything. Add your own free key from <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a> only if the shared one is busy, or if you want your own quota; it is saved in this browser and never sent anywhere else.</p>
       <div class="row">
         <button class="primary" id="markBtn">Mark the paper</button>
         <button class="ghost small" id="clearAll" title="Remove every photo, mark and setting from this browser">Clear everything</button>

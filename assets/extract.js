@@ -4,6 +4,8 @@
   'use strict';
 
   var ENDPOINT = 'https://generativelanguage.googleapis.com/v1beta/models/';
+  /* The shared service. It holds one key, so a student never needs one. */
+  var PROXY = 'https://paper-forge-proxy.deployxa.online';
 
   function schemeText(q) {
     var lines = [];
@@ -120,6 +122,40 @@
     return problems;
   }
 
+  function callProxy(op, payload) {
+    /* text/plain keeps this a CORS "simple request": no preflight, which some
+       hosts answer with their own 404 before the function ever sees it. */
+    return fetch(PROXY + op, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
+      body: JSON.stringify(payload)
+    }).then(function (res) {
+      return res.json().then(function (j) {
+        if (!res.ok || !j || j.ok === false) {
+          var e = new Error((j && j.error) || 'service');
+          e.status = res.status;
+          e.scope = j && j.scope;
+          throw e;
+        }
+        return j.data;
+      });
+    }, function () {
+      var e = new Error('offline');
+      e.status = 0;
+      throw e;
+    });
+  }
+
+  function proxyError(err) {
+    if (err && err.status === 429) {
+      return 'The free marking service has hit its limit for now. The sample paper still marks itself, and you can add your own key on the Paper tab to keep going.';
+    }
+    if (err && err.status === 413) return 'That image is too big for the free service. Try a smaller photo.';
+    if (err && err.status === 415) return 'The service takes JPEG or PNG photos only.';
+    if (err && err.status === 0) return 'Could not reach the marking service. Check the connection, or add your own key.';
+    return 'The marking service could not answer. The sample paper still works, and your own key always works.';
+  }
+
   function callApi(url, body, ctrl) {
     return fetch(url, {
       method: 'POST',
@@ -149,7 +185,6 @@
    */
   function run(opts) {
     var key = (opts.apiKey || '').trim();
-    if (!key) return Promise.reject(new Error('No API key. Add one, or load the sample sheet to try the flow.'));
     if (!opts.questions || !opts.questions.length) return Promise.reject(new Error('Add at least one question first.'));
 
     var parts = [{ text: buildPrompt(opts) }];
@@ -184,6 +219,16 @@
     }
 
     function ask(note) {
+      if (!key) {
+        return callProxy('/api/mark', {
+          image: opts.imageDataUrl,
+          questions: opts.questions,
+          subject: opts.subject,
+          chapter: opts.chapter,
+          pageNote: opts.pageNote || '',
+          fixNote: note || ''
+        }).catch(function (err) { throw new Error(proxyError(err)); });
+      }
       var b = body;
       if (note) {
         b = JSON.parse(JSON.stringify(body));
@@ -255,7 +300,19 @@
   /** extractScheme({imageDataUrl, apiKey, model}) -> [{number, text, marks, scheme}] */
   function extractScheme(opts) {
     var key = (opts.apiKey || '').trim();
-    if (!key) return Promise.reject(new Error('Add your key first: reading a question paper is a model call too.'));
+    if (!key) {
+      return callProxy('/api/scheme', { image: opts.imageDataUrl }).then(function (data) {
+        var qs = (data && Array.isArray(data.questions)) ? data.questions : [];
+        return qs.map(function (q, i) {
+          return {
+            number: String(q.number || ('Q' + (i + 1))).slice(0, 12),
+            text: String(q.text || '').slice(0, 800),
+            marks: Math.max(1, Math.round(Number(q.marks) || 1)),
+            scheme: String(q.scheme || '').slice(0, 1500)
+          };
+        }).filter(function (q) { return q.text; });
+      }).catch(function (err) { throw new Error(proxyError(err)); });
+    }
     var img = dataUrlToParts(opts.imageDataUrl);
     if (!img) return Promise.reject(new Error('That page could not be read as an image.'));
 
