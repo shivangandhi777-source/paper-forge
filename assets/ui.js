@@ -107,6 +107,9 @@
 
   function takeFile(file) {
     if (!file) return;
+    /* A real upload replaces the sample, so the pre-marked shortcut must let go of it. */
+    state.draft.sample = false;
+    $('sampleNote').hidden = true;
     var isPdf = /\.pdf$/i.test(file.name) || file.type === 'application/pdf';
     if (isPdf) {
       status('Reading the PDF in this browser…', 'busy');
