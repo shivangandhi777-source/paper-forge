@@ -35,14 +35,14 @@
       scheme: '1 mark: 1/R = 1/4 + 1/6. 1 mark: answer, 2.4 ohm.'
     },
     {
-      number: 'Q5', marks: 1,
-      text: 'A resistor of 5 ohm carries a current of 2 A. Find the potential difference across it.',
-      scheme: '1 mark: V = IR and the answer with its unit, 10 V.'
-    },
-    {
       number: 'Q4', marks: 3,
       text: "State Kirchhoff's junction rule and write it in mathematical form.",
       scheme: '1 mark: statement, charge conservation at a junction. 1 mark: sum of currents in equals sum out. 1 mark: sign convention stated as a sum equal to zero.'
+    },
+    {
+      number: 'Q5', marks: 1,
+      text: 'A resistor of 5 ohm carries a current of 2 A. Find the potential difference across it.',
+      scheme: '1 mark: V = IR and the answer with its unit, 10 V.'
     }
   ];
 

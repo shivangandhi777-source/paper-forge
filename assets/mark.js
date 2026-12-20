@@ -133,6 +133,18 @@
       questions = got;
     }
 
+    /* Two entries for the same question number are one question: keep the fuller reply. */
+    var seen = {}, deduped = [];
+    questions.forEach(function (q) {
+      var k = keyOf(q.number);
+      if (!seen[k]) { seen[k] = q; deduped.push(q); return; }
+      if ((q.steps || []).length > (seen[k].steps || []).length) {
+        deduped[deduped.indexOf(seen[k])] = q;
+        seen[k] = q;
+      }
+    });
+    questions = deduped;
+
     return {
       questions: questions,
       notes: String((raw && raw.notes) || '').slice(0, 600),
