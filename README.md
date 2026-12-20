@@ -4,73 +4,93 @@
 
 You get a test back with 5 out of 10 and no idea where the five marks went. Paper Forge takes a photo of your answer sheet, marks it step by step the way an examiner would, draws the red pen on the photo, and turns the marks you lost into dated work: 1, 3, 7, 14 or 30 days.
 
-No account. No server. Nothing leaves your browser except the one call to your own model key.
+No account. No server of ours. Nothing leaves your browser except one call to a model, with your own key.
 
 ---
 
-## Three stages
+## Try it
 
-**1. Read the handwriting.** You photograph the answers. The model reads the handwriting, not a typed copy of it.
+Live: **https://shivangandhi777-source.github.io/paper-forge/**
+
+Fastest look, no key and no photo: put **`#sample`** on the end of that URL. The sample sheet is pre-marked, so the whole flow runs: scorecard, red pen on the photo, patch.
+
+## Setup
+
+It is a static site: HTML, CSS and JavaScript, no framework and no build step.
+
+1. Open the live link above, or clone the repo.
+2. To run it locally, from the repo folder:
+   ```bash
+   python3 -m http.server 8080
+   ```
+   then open `http://localhost:8080`. Opening `index.html` directly works too, except the model call, which needs a real origin.
+3. Optional: a free Gemini API key from [Google AI Studio](https://aistudio.google.com/apikey), pasted on the Paper tab. It stays in your browser.
+4. Press **Load the sample sheet**, then **Mark the paper**.
+
+## How it works
+
+**1. Read the handwriting.** You photograph the answers. The model reads the handwriting itself, not a typed copy of it.
 
 **2. Mark it step by step.** You type the question and how the marks are split. Paper Forge returns a scorecard: one row per step, a verdict, the marks kept and lost, the sub-topic that step tests, and one line on why.
 
-**3. Patch the gaps.** The lost marks become a schedule. Every weak sub-topic gets a reteach today, practice tomorrow, a timed retest in three days, a mixed set in a week, and a final check at the end of the runway you choose.
+**3. Patch the gaps.** The lost marks become a schedule: reteach today, practise tomorrow, a timed retest in three days, a mixed set in a week, a final check at the end of the runway you choose.
 
 ## What makes it more than a wrapper
 
-The marking is one model call. Everything after it is the app:
-
-- **Step marking against the scheme you give it**, not a single score out of ten. Each step carries its own marks, verdict and sub-topic, so a lost mark is a named gap rather than "8 out of 12".
-- **The red pen on the photo.** The model returns the rectangle around each answer, and the app draws on the photograph itself: a ring around the answer, the mark lost at its edge, and the sub-topic written under it in red. This is the part a student actually reads.
-- **The patch ladder.** Spaced work built from the loss, not from a generic timetable: reteach, practice, retest, mix, final check, at 1, 3, 7, 14 or 30 days. Short runways triage: only the biggest losses get a slot.
-- **Sub-topic naming.** Every step is tagged with the concept it tests (`stretching a wire`, `parallel combination`, `sign convention`), which is what makes both the patch and the later quiz possible.
-- **The arithmetic is the app's, not the model's.** The model reads the handwriting and proposes a split of the scheme. The marks the paper is worth are the ones you typed, every total is a sum computed here, and the scorecard shows the working: `2 + 0.5 + 0 + 2.5 = 5 of 10`. A model that returns a wrong total, or skips a question entirely, changes nothing.
+- **Step marking against the scheme you give it**, not a single score out of ten. A lost mark becomes a named gap rather than "8 out of 12".
+- **The red pen on the photo.** The model returns the rectangle around each answer and the app draws on the photograph: a ring around the answer, the mark lost at its edge, the sub-topic written under it in red.
+- **The arithmetic is the app's, not the model's.** The paper is worth exactly the marks you typed. If the model's split of the scheme does not add up, the app rescales it here; if the model skips a question, that question still appears at zero out of its marks. The scorecard prints the working: `2 + 0.5 + 0 + 2.5 = 5 of 10`.
 - **You can disagree with a mark.** Each step's mark is an input. Change it and the verdict, the totals, the red pen and the patch all follow your number. The wording is what an examiner would likely give, never a verdict on you.
+- **The patch ladder**, built from the loss rather than a generic timetable, at 1, 3, 7, 14 or 30 days. A short runway is triage: only the biggest losses get a slot.
+- **Sub-topic naming.** Every step is tagged with the idea it tests (`stretching a wire`, `parallel combination`, `sign convention`), which is what makes both the patch and the quiz possible.
 
-## Try it
+## Architecture
 
-Live: `https://shivangandhi777-source.github.io/paper-forge/`
-
-Fastest look, no key, no photo: open **`#sample`** on the end of the URL. The sample sheet is pre-marked, so the whole flow runs: scorecard, red pen on the photo, patch.
-
-## Run it yourself
-
-It is a static site. Any of these work:
-
-```bash
-# from the repo folder
-python3 -m http.server 8080
-# then open http://localhost:8080
+```mermaid
+flowchart TD
+    A[Photo of the answer sheet] --> B[Browser: shrink to 1500px, JPEG]
+    B --> C{Mark the paper}
+    C --> D[Gemini API<br/>reads handwriting, proposes a step split]
+    D --> E[App: fit the split to the marks you typed]
+    E --> F[Scorecard: kept, part, lost, per step]
+    E --> G[Red pen drawn on the photo]
+    F --> H[Patch: 1, 3, 7, 14 or 30 days]
+    F --> I[Quiz from the lost sub-topics<br/>next]
+    J[(localStorage:<br/>photo, marks, key)] --- B
+    J --- F
 ```
 
-Opening `index.html` directly also works, except the model call, which needs a real origin.
+What the model does: reads the handwriting, matches the answer to the scheme, proposes the split and the rectangle around each answer. What the app does: every number, every total, every date, the red pen geometry, the patch, and the decision about what counts as a gap.
 
-## The key (optional)
+## Built inside the window
 
-Marking a real photo needs a free Gemini API key from [Google AI Studio](https://aistudio.google.com/apikey). It is stored in your browser's local storage and sent only to Google, only when you press **Mark the paper**.
+Paper Forge was written between **20 and 27 December 2026**, inside the ForgeHacks December 2026 build window. The repository was created empty on 20 December 2026 and every file in it was added after that; the commit history starts on the 20th and has no earlier work in it.
 
-No key? The sample sheet still marks itself, so the app is never a dead end.
+What existed before the repository: the idea, and a plan for the seven days. No code, no design, no assets, nothing carried over from an earlier project.
 
-The model picker offers two stable aliases rather than dated model names, so the app does not rot when a model is retired: **Flash Lite** (the default, about four seconds on a phone photo) and **Flash** (slower, for a messier sheet). Both were tested on a tilted, dim, compressed photo of the same paper; Lite read every line and marked it correctly.
+Everything in the repo was written for this entry, including the sample answer sheet, which is generated by `tools/gen_sample.py` in this repo. Nothing is vendored: no third-party JavaScript, no CSS framework, no fonts served from a CDN, no copied snippets.
+
+Outside dependencies that are not ours: the browser, Google's Gemini API, and the system fonts used to render the sample sheet.
 
 ## The sample sheet
 
-`samples/sample-answer-sheet.png` is synthetic, generated by `tools/gen_sample.py`. It is a Class 12 Physics unit test with four questions and three real mistakes in it: a stretched-wire question answered with `R ∝ L`, a parallel circuit answered with the series rule, and a sign convention half-stated.
+`samples/sample-answer-sheet.png` is synthetic, generated by `tools/gen_sample.py`. It is a Class 12 Physics unit test with four questions and three real mistakes in it: a stretched-wire question answered with `R ∝ L`, a parallel circuit answered with the series rule, and a sign convention half-stated. The header says it is a sample; there is no student in it.
 
-The generator also measures the rectangle around each answer, so the red pen on the sample lands exactly where it should. No real student's work is in this repo.
+The generator measures the rectangle around each answer, so the red pen on the sample lands exactly where it should.
 
 ## Privacy
 
 - The photo, the marks and the key live in `localStorage` in your own browser.
 - **Clear everything** on the Paper tab wipes all of it.
-- The only outbound request is to `generativelanguage.googleapis.com` with your key.
+- The only outbound request is to `generativelanguage.googleapis.com` with your key, and only when you press Mark.
+- The upload screen says this before you pick a file, and asks for plain paper with no name or roll number in the shot.
 - No analytics, no fonts from a CDN, no third-party scripts.
 
 ## What is built, and what is next
 
-Built: the paper, the marking, the scorecard, the red pen, the patch ladder.
+Built: the paper, the marking, the scorecard, the red pen, the patch ladder, and a way to overrule any mark.
 
-Next: a solo timed quiz drawn from the sub-topics you lost marks on, filterable by subject, chapter or topic, which is the last step of the same workflow: photo, marks, what to fix, then practise it.
+Next: a solo timed quiz drawn from the sub-topics you lost marks on, filterable by subject, chapter or topic. It is the last step of the same workflow: photo, marks, what to fix, then practise it.
 
 Dropped on purpose: a syllabus planner. One problem solved cleanly beats four features that half work.
 
@@ -82,7 +102,7 @@ Not planned either: accounts, logins, teacher dashboards.
 index.html            the app
 assets/app.css        styling
 assets/store.js       localStorage
-assets/mark.js        scorecard: normalise the reply, add up the marks, group by sub-topic
+assets/mark.js        scorecard: the declared marks, the split, the sums, the sub-topics
 assets/patch.js       the 1/3/7/14/30 day ladder
 assets/extract.js     the one model call, and the prompt
 assets/sample.js      the sample paper and its pre-marked scorecard
