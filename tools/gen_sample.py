@@ -41,8 +41,8 @@ d.text(((W - w2) / 2, 148), sub, font=f2, fill=(70, 66, 60))
 d.line([(MARGIN, 196), (W - MARGIN, 196)], fill=INK, width=2)
 
 fname = ImageFont.truetype(F_HAND, 26)
-d.text((MARGIN, 212), "Name:  Sample Student", font=fname, fill=BLUE)
-d.text((800, 212), "Roll no:  12-B / 07", font=fname, fill=BLUE)
+d.text((MARGIN, 212), "Name:  (sample sheet, no real student)", font=fname, fill=BLUE)
+d.text((820, 212), "Roll no:  -", font=fname, fill=BLUE)
 
 rnd = random.Random(7)
 

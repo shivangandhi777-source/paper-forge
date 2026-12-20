@@ -68,6 +68,10 @@ input[type=text],input[type=password],input:not([type]),select,textarea{
 input:focus,select:focus,textarea:focus{outline:2px solid rgba(191,58,43,.25);outline-offset:1px;border-color:var(--red)}
 .keyrow{display:flex;gap:12px;flex-wrap:wrap}
 
+/* privacy notice */
+.notice{border:1px solid #e6d3a8;background:#fdf7e6;border-radius:10px;padding:11px 14px;font-size:13.5px;line-height:1.5;color:#5a4a28;margin:4px 0 12px}
+.notice b{color:#3d3218}
+
 /* dropzone */
 .drop{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;
   border:1.5px dashed var(--line);border-radius:12px;padding:28px 18px;background:#fdfaf3;cursor:pointer;text-align:center}
