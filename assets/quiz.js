@@ -1,6 +1,8 @@
-/* Paper Forge — practice. A timed second attempt at the questions that cost marks,
-   filtered by subject, chapter or sub-topic, then checked against the same scheme.
-   No model call: the questions and the scheme are already in the paper. */
+/* Paper Forge — practice. A timed second attempt on the sub-topics that cost marks,
+   filtered by subject, chapter or sub-topic. The question is written by the shared
+   service (one fixed operation, no image) and the original question stands in until
+   it arrives, or for good when the service cannot answer. What you tick at the end is
+   self-reported: the app does not re-mark the second attempt. */
 (function (root) {
   'use strict';
 

@@ -116,12 +116,23 @@ The generator measures the rectangle around each answer, so the red pen on the s
 
 ## Privacy
 
-- The photo, the marks and the key live in `localStorage` in your own browser.
-- **Clear everything** on the Paper tab wipes all of it.
-- The only outbound request is to `generativelanguage.googleapis.com` with your key, and only when you press Mark.
-- The upload screen says this before you pick a file, and asks for plain paper with no name or roll number in the shot.
-- A PDF is read in the browser too; only the rendered pages that get marked are sent.
-- No analytics, no fonts from a CDN, no third-party scripts beyond the vendored PDF reader.
+What leaves the browser, and only when you press Mark or import a question paper:
+
+| What | When |
+| --- | --- |
+| The page image (JPEG or PNG, one per page marked) | Mark |
+| The question text you typed, with its marks and its marking scheme | Mark |
+| Subject and chapter, if you filled them in | Mark |
+| The page note ("page 2 of 3") | Mark, for a PDF |
+| The image of the question paper | Question paper import |
+
+Where it goes: Google's Gemini API. With no key the request goes through the shared service, which holds one key and keeps nothing; with your own key it goes straight from this browser to `generativelanguage.googleapis.com`. That is the whole outbound traffic. No analytics, no fonts from a CDN, no third-party scripts beyond the vendored PDF reader.
+
+What stays here: the papers, the photos, the marks, the patch and the key, all in this browser's `localStorage`. **Clear everything** on the Paper tab wipes all of it. There is no account, so there is nothing about you on a server to delete.
+
+What we cannot claim: what Google does with a request after it answers. The app keeps no copy, and the shared service keeps no copy, but the model provider's own handling is theirs and is not described here.
+
+The upload screen says all of this before you pick a file, and asks for plain paper with no name or roll number in the shot.
 
 ## What is built, and what is next
 
