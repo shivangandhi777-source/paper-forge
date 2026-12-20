@@ -25,10 +25,13 @@
   function normalizeStep(s, i) {
     var total = Math.max(0, num(s.marksTotal, 0));
     var awarded = clamp(num(s.marksAwarded, 0), 0, total);
-    var verdict = String(s.verdict || '').toLowerCase();
-    if (VERDICTS.indexOf(verdict) < 0) {
-      verdict = total > 0 && awarded >= total ? 'correct' : awarded > 0 ? 'partial' : 'wrong';
-    }
+    /* The marks decide the verdict, so a "partial" can never sit on a zero. */
+    var claimed = String(s.verdict || '').toLowerCase();
+    var verdict;
+    if (claimed === 'missing') verdict = 'missing';
+    else if (total > 0 && awarded >= total) verdict = 'correct';
+    else if (awarded > 0) verdict = 'partial';
+    else verdict = 'wrong';
     return {
       id: 's' + (i + 1),
       label: String(s.label || ('Step ' + (i + 1))).slice(0, 40),

@@ -3,7 +3,7 @@
   'use strict';
   var KEY = 'paperforge.v1';
   var DEFAULTS = {
-    settings: { apiKey: '', model: 'gemini-2.5-flash' },
+    settings: { apiKey: '', model: 'gemini-flash-lite-latest' },
     papers: [],
     activeId: null,
     horizon: 7,

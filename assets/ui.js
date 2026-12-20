@@ -181,7 +181,7 @@
 
   /* ---------- key ---------- */
   $('apiKey').value = state.settings.apiKey || '';
-  $('model').value = state.settings.model || 'gemini-2.5-flash';
+  $('model').value = state.settings.model || 'gemini-flash-lite-latest';
   $('apiKey').addEventListener('input', function () { state.settings.apiKey = this.value.trim(); save(); });
   $('model').addEventListener('change', function () { state.settings.model = this.value; save(); });
 
@@ -257,7 +257,11 @@
       return;
     }
 
-    status('Reading the handwriting and marking it step by step. Usually 10 to 25 seconds…', 'busy');
+    var t0 = Date.now();
+    status('Reading the handwriting and marking it step by step…', 'busy');
+    var tick = setInterval(function () {
+      status('Reading the handwriting and marking it step by step… ' + Math.round((Date.now() - t0) / 1000) + 's', 'busy');
+    }, 1000);
     var prep = state.draft.imageKind === 'path' ? pathToDataUrl(state.draft.image) : Promise.resolve(state.draft.image);
     prep.then(function (dataUrl) {
       return PF.extract.run({
@@ -268,8 +272,9 @@
         subject: state.draft.subject,
         chapter: state.draft.chapter
       });
-    }).then(function (card) { done(card, false); })
+    }).then(function (card) { clearInterval(tick); done(card, false); })
       .catch(function (err) {
+        clearInterval(tick);
         btn.disabled = false;
         status(err.message || 'Marking failed.', 'err');
       });
