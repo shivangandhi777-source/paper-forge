@@ -147,25 +147,35 @@
   function callProxy(op, payload) {
     /* text/plain keeps this a CORS "simple request": no preflight, which some
        hosts answer with their own 404 before the function ever sees it. */
-    return fetch(PROXY + op, {
-      method: 'POST',
-      headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
-      body: JSON.stringify(payload)
-    }).then(function (res) {
-      return res.json().then(function (j) {
-        if (!res.ok || !j || j.ok === false) {
-          var e = new Error((j && j.error) || 'service');
-          e.status = res.status;
-          e.scope = j && j.scope;
-          throw e;
-        }
-        return j.data;
+    /* The service already retries upstream failures. A second pass from here covers the
+       case where the whole function hit its ceiling, which a student should never see as
+       a dead end on the first press. Only server-side failures are retried. */
+    function attempt(n) {
+      return fetch(PROXY + op, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
+        body: JSON.stringify(payload)
+      }).then(function (res) {
+        return res.json().then(function (j) {
+          if (!res.ok || !j || j.ok === false) {
+            var e = new Error((j && j.error) || 'service');
+            e.status = res.status;
+            e.scope = j && j.scope;
+            throw e;
+          }
+          return j.data;
+        });
+      }, function () {
+        var e = new Error('offline');
+        e.status = 0;
+        throw e;
+      }).catch(function (err) {
+        var again = n === 0 && (err.status === 502 || err.status === 503 || err.status === 0);
+        if (!again) throw err;
+        return new Promise(function (r) { setTimeout(r, 1500); }).then(function () { return attempt(1); });
       });
-    }, function () {
-      var e = new Error('offline');
-      e.status = 0;
-      throw e;
-    });
+    }
+    return attempt(0);
   }
 
   function proxyError(err) {
