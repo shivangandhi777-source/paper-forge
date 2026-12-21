@@ -372,9 +372,12 @@
     markedItems.forEach(function (it) { markedGot += Number(it.marked.awarded) || 0; markedOf += Number(it.marked.total) || 0; });
     var selfOnly = markedItems.length === 0;
 
-    var verdict = pct >= 80 ? 'By your own ticking, that sub-topic is back.'
-      : pct >= 50 ? 'By your own ticking, half back. Start the next sitting with the first step you did not tick.'
-      : 'By your own ticking, worth another sitting before the next patch date.';
+    /* The sentence under the score has to describe where the score came from. */
+    var shownPct = selfOnly ? pct : Math.round((markedGot / (markedOf || 1)) * 100);
+    var byWhat = selfOnly ? 'By your own ticking' : "By the marker's reading";
+    var verdict = shownPct >= 80 ? byWhat + ', that sub-topic is back.'
+      : shownPct >= 50 ? byWhat + ', half back. Start the next sitting with the first step you did not tick.'
+      : byWhat + ', worth another sitting before the next patch date.';
 
     setCheckHead(!selfOnly);
     var box = $('pfGap');
