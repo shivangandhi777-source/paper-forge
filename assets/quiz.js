@@ -283,6 +283,19 @@
     note.hidden = false;
     note.textContent = 'Reading your attempt…';
     $('pfMarkAttempt').disabled = true;
+    /* A big page, or a retry behind the scenes, can take half a minute. Say so rather than
+       leaving one line sitting there looking stuck. */
+    var t1 = setTimeout(function () {
+      if (note.textContent.indexOf('Reading') === 0) note.textContent = 'Still reading your page. A large photo can take half a minute.';
+    }, 9000);
+    var t2 = setTimeout(function () {
+      note.textContent = 'Still working: the marker is retrying. Leave the page open, it will finish or tell you it could not.';
+    }, 26000);
+    function doneNote(text) {
+      clearTimeout(t1); clearTimeout(t2);
+      note.textContent = text;
+      $('pfMarkAttempt').disabled = false;
+    }
     var questions = run.items.map(function (it, i) {
       var g = it.gen && it.gen.text ? it.gen : null;
       return {
@@ -321,14 +334,12 @@
         marked += 1;
       });
       paintCheckTotal();
-      note.textContent = marked
+      doneNote(marked
         ? 'Marked ' + marked + ' of ' + run.items.length + ' questions from your photograph. You can still change any tick.'
-        : 'Nothing on that photograph could be marked. Your ticks below stand, and the card will say it is self-reported.';
-      $('pfMarkAttempt').disabled = false;
+        : 'Nothing on that photograph could be marked. Your ticks below stand, and the card will say it is self-reported.');
       $('pfMarkAttempt').textContent = 'Photograph another page';
     }).catch(function (err) {
-      note.textContent = (err && err.message ? err.message : 'That photograph could not be marked.') + ' Your ticks below stand, and the card will say it is self-reported.';
-      $('pfMarkAttempt').disabled = false;
+      doneNote((err && err.message ? err.message : 'That photograph could not be marked.') + ' Your ticks below stand, and the card will say it is self-reported.');
     });
   }
 
