@@ -227,8 +227,14 @@
 
       <div id="practiceCheck" hidden>
         <div class="card">
-          <h2>Check it against the scheme</h2>
-          <p class="hint">Tick each step you actually got. This is the examiner's split, so a tick means the same thing here as it did on the paper.</p>
+          <h2>Mark the second attempt</h2>
+          <p class="hint">Photograph the page you just wrote and Paper Forge marks it against the same scheme. That is evidence. If you would rather not, tick the steps yourself and the card says plainly that it is your own check.</p>
+          <div class="row wrap" id="pfMarkRow">
+            <button class="primary" id="pfMarkAttempt">Mark my attempt</button>
+            <input type="file" id="pfPhoto" accept="image/*" capture="environment" hidden>
+            <span class="hint small" id="pfMarkNote" hidden></span>
+          </div>
+          <p class="hint small" id="pfTickHead">Or tick each step you actually got:</p>
           <div id="pfCheckList"></div>
           <p class="hint small" id="pfCheckLine"></p>
           <div class="row wrap">
@@ -269,7 +275,7 @@
   <p>Gemini vision is given one page of your answers and the marking scheme. It returns, per question, a bounding box around your answer and, per step, what you wrote, a verdict, a mark and one line of reasoning. That is the whole model's job. It never returns a total, a percentage or a date.</p>
 
   <h3>What is marked, and what is not.</h3>
-  <p>The paper you photograph is marked by the model and checked by the app. Practice is different: the app writes a new question on the sub-topic you lost marks on, but at the end you tick the steps you got yourself. That card is self-reported, and it says so. Marking the second attempt is the next thing to build.</p>
+  <p>The paper you photograph is marked by the model and checked by the app. Practice writes a new question on the sub-topic you lost marks on, and at the end you photograph the page you just wrote so the same marker can read it against the same scheme. When that photograph cannot be marked, you can tick the steps yourself, and the card then says it is self-reported rather than pretending otherwise.</p>
 
   <h3>The app does every number and every date.</h3>
   <p>The scorecard, the percentages, the marks a question is worth, the split when the model's steps do not add up, the red pen on the photo, the 1/3/7/14/30 day ladder and the practice clock are all computed in the browser in plain code. You can overrule any single mark and the totals follow you. If the model's reply is malformed, the app validates it and asks once more rather than showing you a broken scorecard.</p>

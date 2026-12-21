@@ -117,6 +117,28 @@
     $('pfWarn').hidden = true;
   }
 
+  function toJpeg(file) {
+    return new Promise(function (resolve, reject) {
+      var url = URL.createObjectURL(file);
+      var img = new Image();
+      img.onload = function () {
+        var max = 1500;
+        var scale = Math.min(1, max / Math.max(img.width, img.height));
+        var c = document.createElement('canvas');
+        c.width = Math.round(img.width * scale);
+        c.height = Math.round(img.height * scale);
+        var ctx = c.getContext('2d');
+        ctx.fillStyle = '#fff';
+        ctx.fillRect(0, 0, c.width, c.height);
+        ctx.drawImage(img, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(url);
+        resolve(c.toDataURL('image/jpeg', 0.85));
+      };
+      img.onerror = function () { URL.revokeObjectURL(url); reject(new Error('That file could not be read as an image.')); };
+      img.src = url;
+    });
+  }
+
   function stopTimer() {
     if (run && run.timer) { clearInterval(run.timer); run.timer = null; }
   }
@@ -254,6 +276,62 @@
     $('pfCheckLine').textContent = 'Ticked so far: ' + t.got + ' of ' + t.all + ' marks in this set.';
   }
 
+  /* Photograph the second attempt: the same marker, the same scheme, real marks. */
+  function markAttempt(file) {
+    if (!file || !run) return;
+    var note = $('pfMarkNote');
+    note.hidden = false;
+    note.textContent = 'Reading your attempt…';
+    $('pfMarkAttempt').disabled = true;
+    var questions = run.items.map(function (it, i) {
+      var g = it.gen && it.gen.text ? it.gen : null;
+      return {
+        number: 'Q' + (i + 1),
+        text: g ? g.text : it.text,
+        marks: g ? (g.marks || it.marksTotal) : it.marksTotal,
+        scheme: g ? (g.scheme || '') : ''
+      };
+    });
+    toJpeg(file).then(function (dataUrl) {
+      return root.PF.extract.run({
+        imageDataUrl: dataUrl,
+        questions: questions,
+        apiKey: (root.PF.state && root.PF.state.settings.apiKey) || '',
+        model: (root.PF.state && root.PF.state.settings.model) || 'gemini-flash-lite-latest',
+        subject: run.items[0].subject || '',
+        chapter: run.items[0].chapter || '',
+        partial: false
+      });
+    }).then(function (card) {
+      var byNum = {};
+      (card.questions || []).forEach(function (q) { byNum[String(q.number).replace(/[^0-9]/g, '')] = q; });
+      var marked = 0;
+      run.items.forEach(function (it, i) {
+        var q = byNum[String(i + 1)];
+        if (!q) return;
+        var steps = it.checkSteps || it.steps;
+        it.marked = { awarded: q.marksAwarded, total: q.marksTotal, steps: q.steps };
+        /* Pre-tick the steps the marker gave full marks, so the list matches the mark. */
+        (q.steps || []).forEach(function (ms, si) {
+          if (!steps[si]) return;
+          var full = Number(ms.marksAwarded) >= Number(ms.marksTotal);
+          var boxes = $('pfCheckList').querySelectorAll('input[data-qi="' + i + '"]');
+          if (boxes[si]) boxes[si].checked = full;
+        });
+        marked += 1;
+      });
+      paintCheckTotal();
+      note.textContent = marked
+        ? 'Marked ' + marked + ' of ' + run.items.length + ' questions from your photograph. You can still change any tick.'
+        : 'Nothing on that photograph could be marked. Your ticks below stand, and the card will say it is self-reported.';
+      $('pfMarkAttempt').disabled = false;
+      $('pfMarkAttempt').textContent = 'Photograph another page';
+    }).catch(function (err) {
+      note.textContent = (err && err.message ? err.message : 'That photograph could not be marked.') + ' Your ticks below stand, and the card will say it is self-reported.';
+      $('pfMarkAttempt').disabled = false;
+    });
+  }
+
   function finish() {
     var t = checkTotals();
     var pct = t.all > 0 ? Math.round((t.got / t.all) * 100) : 0;
@@ -271,6 +349,11 @@
     });
     closed = closed.filter(function (c) { return open.indexOf(c) < 0; });
 
+    var markedItems = run.items.filter(function (it) { return it.marked; });
+    var markedGot = 0, markedOf = 0;
+    markedItems.forEach(function (it) { markedGot += Number(it.marked.awarded) || 0; markedOf += Number(it.marked.total) || 0; });
+    var selfOnly = markedItems.length === 0;
+
     var verdict = pct >= 80 ? 'By your own ticking, that sub-topic is back.'
       : pct >= 50 ? 'By your own ticking, half back. Start the next sitting with the first step you did not tick.'
       : 'By your own ticking, worth another sitting before the next patch date.';
@@ -279,7 +362,9 @@
     box.innerHTML = '';
     var top = document.createElement('div');
     top.className = 'gapbig';
-    top.innerHTML = '<b>' + t.got + '</b><span>of ' + t.all + ' marks, ticked by you · ' + pct + '%</span>';
+    top.innerHTML = selfOnly
+      ? '<b>' + t.got + '</b><span>of ' + t.all + ' marks, ticked by you · ' + pct + '%</span>'
+      : '<b>' + round1(markedGot) + '</b><span>of ' + round1(markedOf) + ' marks marked from your second attempt · ' + Math.round((markedGot / (markedOf || 1)) * 100) + '%</span>';
     box.appendChild(top);
     var v = document.createElement('p');
     v.className = 'gapsay';
@@ -287,7 +372,9 @@
     box.appendChild(v);
     var honest = document.createElement('p');
     honest.className = 'hint small';
-    honest.textContent = 'This is self-reported: you ticked the steps you got. Paper Forge has not re-marked your new answer. Marking the second attempt is the next thing to build, and until then take this card as your own check, not a score.';
+    honest.textContent = selfOnly
+      ? 'This is self-reported: you ticked the steps you got, and Paper Forge has not re-marked your answer. Marking it is one photograph away, with the button above.'
+      : 'This is marked, not self-reported: the same marker read the photograph of your second attempt against the same scheme.' + (markedItems.length < run.items.length ? ' The ' + (run.items.length - markedItems.length) + ' question' + (run.items.length - markedItems.length === 1 ? '' : 's') + ' you did not photograph are your own ticks.' : '');
     box.appendChild(honest);
 
     if (closed.length) {
@@ -330,6 +417,11 @@
     $('pfStop').addEventListener('click', reset);
     $('pfCancel').addEventListener('click', reset);
     $('pfFinish').addEventListener('click', finish);
+    $('pfMarkAttempt').addEventListener('click', function () { $('pfPhoto').click(); });
+    $('pfPhoto').addEventListener('change', function (e) {
+      var f = e.target.files && e.target.files[0];
+      markAttempt(f);
+    });
     $('pfAgain').addEventListener('click', reset);
     ['pfSubject', 'pfChapter', 'pfTopic'].forEach(function (id) {
       $(id).addEventListener('change', function () {

@@ -117,7 +117,7 @@ QUESTIONS = [
                 "New R = 12 x 3 = 36 ohm"]),
     dict(number="Q3", marks=2,
          text="Two resistors of 4 ohm and 6 ohm are connected in parallel. Find their equivalent resistance.",
-         lines=["R = R1 + R2 = 4 + 6 = 10 ohm",
+         lines=["R = R1 + R2 = 4 + 6 = 10",
                 {"t": "or 1/R = 1/4 + 1/6 ?", "size": 25}]),
     dict(number="Q4", marks=3,
          text="State Kirchhoff's junction rule and write it in mathematical form.",

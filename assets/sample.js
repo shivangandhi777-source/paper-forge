@@ -68,7 +68,7 @@
         number: 'Q3', box: BOXES.Q3,
         steps: [
           { label: 'Method', text: 'Adds the two resistances: 4 + 6.', verdict: 'wrong', marksAwarded: 0, marksTotal: 1, kind: 'gap', concept: 'parallel combination', note: 'That is the series rule, used on a parallel circuit.' },
-          { label: 'Answer', text: '10 ohm', verdict: 'wrong', marksAwarded: 0, marksTotal: 1, kind: 'gap', concept: 'parallel combination', note: 'Right addition, wrong circuit: 1/R = 1/4 + 1/6 gives 2.4 ohm.' }
+          { label: 'Answer', text: '10, with no unit', verdict: 'wrong', marksAwarded: 0, marksTotal: 1, kind: 'slip', concept: 'parallel combination', note: 'Two marks gone twice over: the wrong rule, and the answer left without its unit. A potential difference or a resistance is never a bare number.' }
         ]
       },
       {
