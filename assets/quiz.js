@@ -148,13 +148,12 @@
     $('practiceRun').hidden = which !== 'run';
     $('practiceCheck').hidden = which !== 'check';
     $('practiceDone').hidden = which !== 'done';
-    if (which === 'check') setCheckHead(false);
   }
 
   /* The heading has to follow the card. A marked second attempt and a self-reported one
      are different claims, and the heading must not contradict the line under the score. */
   function setCheckHead(markedFromPhoto) {
-    var head = document.querySelector('#practiceCheck h2');
+    var head = $('pfDoneHead');
     if (head) head.textContent = markedFromPhoto ? 'Practice, marked from your second attempt' : 'Practice, self-reported';
   }
 
