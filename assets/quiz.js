@@ -148,6 +148,14 @@
     $('practiceRun').hidden = which !== 'run';
     $('practiceCheck').hidden = which !== 'check';
     $('practiceDone').hidden = which !== 'done';
+    if (which === 'check') setCheckHead(false);
+  }
+
+  /* The heading has to follow the card. A marked second attempt and a self-reported one
+     are different claims, and the heading must not contradict the line under the score. */
+  function setCheckHead(markedFromPhoto) {
+    var head = document.querySelector('#practiceCheck h2');
+    if (head) head.textContent = markedFromPhoto ? 'Practice, marked from your second attempt' : 'Practice, self-reported';
   }
 
   function paintQuestion() {
@@ -369,6 +377,7 @@
       : pct >= 50 ? 'By your own ticking, half back. Start the next sitting with the first step you did not tick.'
       : 'By your own ticking, worth another sitting before the next patch date.';
 
+    setCheckHead(!selfOnly);
     var box = $('pfGap');
     box.innerHTML = '';
     var top = document.createElement('div');
@@ -385,7 +394,13 @@
     honest.className = 'hint small';
     honest.textContent = selfOnly
       ? 'This is self-reported: you ticked the steps you got, and Paper Forge has not re-marked your answer. Marking it is one photograph away, with the button above.'
-      : 'This is marked, not self-reported: the same marker read the photograph of your second attempt against the same scheme.' + (markedItems.length < run.items.length ? ' The ' + (run.items.length - markedItems.length) + ' question' + (run.items.length - markedItems.length === 1 ? '' : 's') + ' you did not photograph are your own ticks.' : '');
+      : 'This is marked, not self-reported: the same marker read the photograph of your second attempt against the same scheme.' + (function () {
+          var miss = run.items.length - markedItems.length;
+          if (miss <= 0) return '';
+          return miss === 1
+            ? ' The 1 question you did not photograph is still your own tick.'
+            : ' The ' + miss + ' questions you did not photograph are still your own ticks.';
+        })();
     box.appendChild(honest);
 
     if (closed.length) {
