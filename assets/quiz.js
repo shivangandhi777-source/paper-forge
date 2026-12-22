@@ -60,6 +60,11 @@
           chapter: String(p.chapter || '').trim(),
           number: q.number,
           text: q.text || '',
+          /* The scheme the paper was marked against, so the re-mark uses the same one. */
+          scheme: (function () {
+            var src = (p.questions || []).filter(function (q2) { return String(q2.number) === String(q.number); })[0];
+            return src && src.scheme ? String(src.scheme) : '';
+          })(),
           marksTotal: q.marksTotal || 0,
           lost: round1(lostSteps.reduce(function (a, s) { return a + (s.marksTotal - s.marksAwarded); }, 0)),
           topics: uniq(lostSteps.map(function (s) { return s.concept; })),
@@ -309,7 +314,9 @@
         number: 'Q' + (i + 1),
         text: g ? g.text : it.text,
         marks: g ? (g.marks || it.marksTotal) : it.marksTotal,
-        scheme: g ? (g.scheme || '') : ''
+        /* The second attempt is marked against the scheme the paper was marked against.
+           A generated question is a different question, so it carries the scheme written for it. */
+        scheme: g ? (g.scheme || '') : (it.scheme || '')
       };
     });
     toJpeg(file).then(function (dataUrl) {

@@ -61,7 +61,7 @@ No links and no video: they add failure modes and buy nothing here.
 
 **3. Patch the gaps.** The lost marks become a schedule: reteach today, practice tomorrow, a timed retest in three days, a mixed set in a week, a final check at the end of the runway you choose.
 
-**4. Practice them.** A timed second attempt on the same sub-topics, with a fresh question each time, then a self-reported card: what you ticked as recovered, out of how many, and the sub-topics still open.
+**4. Practice them.** A timed second attempt on the same sub-topics, with a fresh question each time. At the end you photograph the page you just wrote and the same marker reads it against the scheme for that question: the one you pasted when the question is your own, or the scheme written for the new question when the app generated one. The card then reports the marks actually awarded. Ticking the steps yourself is the other way to finish, and then the card says plainly that it is self-reported; the same happens when the photograph cannot be marked.
 
 The footer's **How it works** link says all of this plainly in one panel, for anyone who wants the engineering rather than the pitch.
 
@@ -74,7 +74,7 @@ The footer's **How it works** link says all of this plainly in one panel, for an
 - **You can disagree with a mark.** Each step's mark is an input. Change it and the verdict, the totals, the red pen and the patch all follow your number. The wording is what an examiner would likely give, never a verdict on you.
 - **The patch ladder**, built from the loss rather than a generic timetable, at 1, 3, 7, 14 or 30 days. A short runway is triage: only the biggest losses get a slot.
 - **Practice**, on the same lost sub-topics: a timed second attempt, filtered by subject, chapter or sub-topic. The app asks the shared service for a **new** question on that sub-topic, so the re-attempt tests understanding rather than memory of the correction; the original question shows while the new one is written, and if the service cannot answer, the original stays and the set still runs. The clock is the exam's own, a minute and a half a mark.
-- **Practice closes with evidence when it can.** After the timed set you photograph the page you just wrote, and the same marker reads it against the same scheme, so the card reports marks actually awarded, not ticks. Only when that photograph cannot be marked (no key, no service, unreadable page) do you fall back to ticking the steps yourself, and then the card says plainly that it is self-reported.
+- **Practice closes with evidence when you want it.** After the timed set you photograph the page you just wrote, and the same marker reads it against the scheme for that question, so the card reports marks actually awarded, not ticks. Ticking the steps yourself is always there as the other way to finish, and then the card says plainly that it is self-reported. The same fallback covers the case where the photograph cannot be marked at all (no key, no service, unreadable page).
 - **Pages stay pages.** On a PDF, each question carries the page it was found on, the red pen draws only on that page, and a page with nothing on it is not an error.
 - **Slips and gaps, told apart.** Every lost step is tagged as a slip (a sign dropped, a unit missing, a number misread, arithmetic with the right method) or a gap (the wrong formula, a missing theorem, a method that does not apply). The scorecard shows the split as one bar: "5 marks lost: 0.5 slips, 4.5 concept gaps". That is the difference between fixing a habit and relearning a chapter.
 - **A partial marking is never dressed up as a final score.** When some pages of a PDF cannot be marked, the app says how many of how many pages were marked, names the failed pages, and marks the total with an asterisk until you either retry those pages or explicitly accept a partial result. The copy and the exports carry the same caveat.
@@ -138,7 +138,7 @@ The upload screen says all of this before you pick a file, and asks for plain pa
 
 Built: the paper, the marking, the scorecard, the red pen with its reasons, slips versus gaps, the patch ladder, timed practice on the gaps, print and Markdown export, and a way to overrule any mark.
 
-Then **Practice**: a timed second attempt at the questions you lost marks on, filterable by subject, chapter or topic. It is the last step of the same workflow: photo, marks, what to fix, then practice it.
+Then **Practice**: a timed second attempt at the questions you lost marks on, filterable by subject, chapter or topic. It is the last step of the same workflow: photo, marks, what to fix, then practice it, and the attempt is photographed and marked by the same marker, so the loop closes with marks rather than with a tick, or with ticks if the student would rather finish it that way.
 
 Dropped on purpose: a syllabus planner. One problem solved cleanly beats four features that half work.
 
