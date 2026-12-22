@@ -61,7 +61,7 @@ No links and no video: they add failure modes and buy nothing here.
 
 **3. Patch the gaps.** The lost marks become a schedule: reteach today, practice tomorrow, a timed retest in three days, a mixed set in a week, a final check at the end of the runway you choose.
 
-**4. Practice them.** A timed second attempt on the same sub-topics, with a fresh question each time, then a self-reported card: what you ticked as recovered, out of how many, and the sub-topics still open.
+**4. Practice them.** A timed second attempt on the same sub-topics, with a fresh question each time. At the end you photograph the page you just wrote and the same marker reads it against the same scheme, so the card reports the marks actually awarded; only when that photograph cannot be marked do you tick the steps yourself, and the card then says plainly that it is self-reported.
 
 The footer's **How it works** link says all of this plainly in one panel, for anyone who wants the engineering rather than the pitch.
 
@@ -138,7 +138,7 @@ The upload screen says all of this before you pick a file, and asks for plain pa
 
 Built: the paper, the marking, the scorecard, the red pen with its reasons, slips versus gaps, the patch ladder, timed practice on the gaps, print and Markdown export, and a way to overrule any mark.
 
-Then **Practice**: a timed second attempt at the questions you lost marks on, filterable by subject, chapter or topic. It is the last step of the same workflow: photo, marks, what to fix, then practice it.
+Then **Practice**: a timed second attempt at the questions you lost marks on, filterable by subject, chapter or topic. It is the last step of the same workflow: photo, marks, what to fix, then practice it, and the attempt is photographed and marked by the same marker, so the loop closes with marks rather than with a tick.
 
 Dropped on purpose: a syllabus planner. One problem solved cleanly beats four features that half work.
 
