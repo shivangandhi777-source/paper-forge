@@ -1079,7 +1079,13 @@
       status('Marking again: page ' + n + ' of ' + total + '…', 'busy');
     }).then(function (out) {
       btn.disabled = false;
-      if (!out.raw.length) { status('Nothing could be read this time. The marks are unchanged.', 'err'); return; }
+      if (!out.raw.length) {
+        /* Say what actually happened: a service that failed is not a page that could not
+           be read, and the student should not photograph the same page again for nothing. */
+        var why = out.failed.length && out.failed[0].message ? out.failed[0].message : 'Nothing could be read this time. The marks are unchanged.';
+        status(why, 'err');
+        return;
+      }
       p.raw = out.raw;
       p.card = PF.mark.normalize({ questions: out.raw }, p.questions);
       p.warnings = out.warnings || [];
