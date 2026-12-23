@@ -163,8 +163,11 @@
             /* The host answered with its own page instead of ours, which means the function
                was cut off before it could answer. That is a service failure, not a bug in
                the app, and it must not surface as a JSON parse error to a student. */
-            var cut = new Error('The free service was cut off before it answered.');
-            cut.status = res.status === 504 ? 504 : 502;
+            var cut = new Error(res.status >= 400 && res.status < 500
+              ? 'The service refused that request (' + res.status + '). A smaller photo usually fixes it.'
+              : 'The free service was cut off before it answered.');
+            /* Keep a client error as itself: a 413 or a 429 must not be replayed as a 502. */
+            cut.status = res.status >= 400 ? res.status : 502;
             throw cut;
           }
           if (!res.ok || j.ok === false) {

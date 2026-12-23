@@ -62,7 +62,11 @@
           text: q.text || '',
           /* The scheme the paper was marked against, so the re-mark uses the same one. */
           scheme: (function () {
-            var src = (p.questions || []).filter(function (q2) { return String(q2.number) === String(q.number); })[0];
+            var list = p.questions || [];
+            var src = list.filter(function (q2) { return String(q2.number) === String(q.number); })[0];
+            /* A question whose number was cleared is relabelled Q1, Q2… on the card, so fall
+               back to the same position before giving up on the scheme. */
+            if (!src) src = list[card.questions.indexOf(q)];
             return src && src.scheme ? String(src.scheme) : '';
           })(),
           marksTotal: q.marksTotal || 0,
