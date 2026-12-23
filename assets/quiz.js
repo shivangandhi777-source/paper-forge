@@ -202,8 +202,9 @@
           var m = genCache(); m[topic] = made; genSave(m);
           it.gen = made;
           if (run && run.items[run.index] === it) paintQuestion();
-        }).catch(function () {
+        }).catch(function (err) {
           it.gen = false;
+          it.genWhy = (err && err.message) ? String(err.message) : '';
           if (run && run.items[run.index] === it) paintQuestion();
         });
         $('pfQuestion').textContent = 'Q. ' + it.text;
@@ -224,6 +225,31 @@
     bits.push(round1((it.gen && it.gen.marks) || it.marksTotal) + ' marks');
     bits.push(it.gen && it.gen.text ? 'a new question on ' + (it.topics[0] || 'this sub-topic') : 'the original question');
     $('pfMeta').textContent = bits.join('  ·  ');
+    /* Falling back to the original question is fine; doing it silently is not. */
+    if (it.gen === false) {
+      var why = it.genWhy && /slow|timed out|took too long/i.test(it.genWhy)
+        ? 'The service was slow, so this set uses the original question.'
+        : 'The service could not write a new question, so this set uses the original question.';
+      var note = document.createElement('p');
+      note.className = 'hint small';
+      note.id = 'pfFallbackNote';
+      note.textContent = why + ' Start again in a moment for a new one.';
+      var retry = document.createElement('button');
+      retry.className = 'ghost';
+      retry.id = 'pfRetryQuestion';
+      retry.type = 'button';
+      retry.textContent = 'Try again for a new question';
+      retry.addEventListener('click', function () {
+        it.gen = undefined;
+        it.genWhy = '';
+        paintQuestion();
+      });
+      var row = document.createElement('div');
+      row.className = 'row wrap';
+      row.appendChild(retry);
+      $('pfMeta').appendChild(note);
+      $('pfMeta').appendChild(row);
+    }
     $('pfClock').textContent = mmss(run.left);
     $('pfClock').classList.toggle('low', run.left <= 30);
     $('pfNext').textContent = run.index + 1 === run.items.length ? 'Finish the set' : 'Next question';
