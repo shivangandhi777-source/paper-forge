@@ -414,10 +414,16 @@
              it. That is a page to photograph again, not a paper worth zero. */
           var read = (card.questions || []).filter(function (q) { return (q.steps || []).length; });
           if (!read.length) {
+            /* In a multi-page paper a blank page is usually a cover sheet or a page with no
+               answers on it. Nagging about it would asterisk a score that is complete, so it
+               is noted and left out. A single page that reads as blank is still a failure. */
+            if (list.length > 1) {
+              warnings.push('Page ' + (item.page + 1) + ' has nothing on it, so it was left out.');
+              return;
+            }
             failed.push({
               page: item.page,
-              message: (list.length > 1 ? 'Page ' + (item.page + 1) + ' of ' + list.length + ': ' : '') +
-                'nothing could be read on this page. Photograph it again, flat and in good light.'
+              message: 'nothing could be read on this page. Photograph it again, flat and in good light.'
             });
             return;
           }
@@ -515,15 +521,26 @@
     /* Retry through the same path the marking used: the shared service when there is no key. */
     var list = p.failedPages.map(function (i) { return { url: pagesOf(p)[i], page: i }; });
     status('Retrying ' + list.length + (list.length === 1 ? ' page' : ' pages') + '…', 'busy');
-    markPages(list, p.questions, function (n, total) {
-      status('Retrying page ' + n + ' of ' + total + '…', 'busy');
-    }).then(function (out) {
-      if (out.raw.length) {
-        p.raw = mergeInto(p.raw || [], out.raw, 0);
+    /* One page at a time, so each retried question is filed under the page it came from
+       instead of every one of them landing on page 1. */
+    var chain = Promise.resolve(), merged = [], failedNow = [];
+    list.forEach(function (item, i) {
+      chain = chain.then(function () {
+        status('Retrying page ' + (i + 1) + ' of ' + list.length + '…', 'busy');
+        return markPages([item], p.questions, function () {}).then(function (out) {
+          mergeInto(merged, out.raw, item.page);
+          failedNow = failedNow.concat(out.failed);
+        });
+      });
+    });
+    chain.then(function (out) {
+      var all = { raw: merged, failed: failedNow, warnings: [] };
+      if (all.raw.length) {
+        p.raw = mergeInto(p.raw || [], all.raw, 0);
         p.card = PF.mark.normalize({ questions: p.raw }, p.questions);
       }
-      p.warnings = (p.warnings || []).concat(out.warnings || []);
-      p.failedPages = out.failed.map(function (f) { return f.page; });
+      p.warnings = (p.warnings || []).concat(all.warnings || []);
+      p.failedPages = all.failed.map(function (f) { return f.page; });
       save(); renderAll();
       status(p.failedPages.length ? 'Still could not mark page ' + p.failedPages.join(', ') + '.' : 'Those pages are marked now.', p.failedPages.length ? 'err' : 'ok');
     });

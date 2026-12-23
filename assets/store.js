@@ -39,12 +39,14 @@
   }
 
   /* Last resort when the browser is full: keep the marks, the questions and the plan,
-     and drop the page images, which are the part that fills a browser up. */
+     and drop page images, which are the part that fills a browser up. The paper the student
+     is working on keeps its pages, so Mark again still has something to send. */
   function saveWithoutPages(state) {
     var copy;
     try { copy = JSON.parse(JSON.stringify(state)); } catch (e) { return { ok: false, quota: false }; }
     if (copy.draft) copy.draft.pages = [];
-    (copy.papers || []).forEach(function (p) { p.pages = []; });
+    var keep = state.activeId;
+    (copy.papers || []).forEach(function (p) { if (!keep || p.id !== keep) p.pages = []; });
     try {
       localStorage.setItem(KEY, JSON.stringify(copy));
       return { ok: true };
