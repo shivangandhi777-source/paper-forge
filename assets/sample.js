@@ -47,7 +47,10 @@
   ];
 
   var card = {
-    notes: 'Q1 is clean, Q5 is the one careless mark. In Q2 the right answer was written, crossed out, and replaced with the wrong one: 12 x 9 became 12 x 3. Q3 uses the series rule on a parallel circuit, and only the formula is worth a mark. Q4 loses the sign-convention mark: the line stops at "sign convention ...".',
+    /* Hand-checked when the sheet was written, so the demo is the same every time. The model
+       marking the same page can differ by a mark or two; this card is not its output. */
+    handChecked: true,
+    notes: 'Checked by hand when this demo sheet was written, not written by the model. Q1 is clean, Q5 is the one careless mark. In Q2 the right answer was written, crossed out, and replaced with the wrong one: 12 x 9 became 12 x 3. Q3 uses the series rule on a parallel circuit, and only the formula is worth a mark. Q4 loses the sign-convention mark: the line stops at "sign convention ...".',
     questions: [
       {
         number: 'Q1', box: BOXES.Q1,

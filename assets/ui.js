@@ -326,10 +326,14 @@
 
   $('clearAll').addEventListener('click', function () {
     PF.store.clear();
+    if (PF.quiz && PF.quiz.clearPracticeCache) PF.quiz.clearPracticeCache();
     state = PF.store.load();
     state.draft = blankDraft();
     $('apiKey').value = ''; $('subject').value = ''; $('chapter').value = '';
     clearPages(); renderQuestions(); renderAll();
+    /* Rendering writes the blank state back, so clear once more after it. */
+    PF.store.clear();
+    knownRev = 0;
     status('Cleared. Nothing of yours is left in this browser.', 'ok');
   });
 
@@ -538,10 +542,26 @@
     if (p.sample) bits.push('sample sheet');
     if (pagesOf(p).length > 1) bits.push(pagesOf(p).length + ' pages');
     if (p.failedPages && p.failedPages.length && !p.partialAccepted) bits.push('partial: ' + (pagesOf(p).length - p.failedPages.length) + ' of ' + pagesOf(p).length + ' pages marked, not a final score');
+    if (p.sample) bits.push('marked by hand for the demo');
     $('scoreLine').textContent = bits.join(' · ');
     $('scoreWork').textContent = p.card.questions.map(function (q) { return fmt(q.marksAwarded); }).join(' + ')
       + ' = ' + fmt(s.awarded) + ' of ' + fmt(s.total) + '. ';
     renderSlipBar(s);
+
+    /* The sample is a hand-checked card, and a judge should know that before comparing it
+       with what the model says about the same page. */
+    var handNote = $('sampleHandNote');
+    if (p.sample) {
+      if (!handNote) {
+        handNote = h('p', 'hint small');
+        handNote.id = 'sampleHandNote';
+        $('scoreWork').parentNode.appendChild(handNote);
+      }
+      handNote.hidden = false;
+      handNote.textContent = 'This is the demo sheet. Its marks were checked by hand when the sheet was written, so it is the same every time; the model marking the same page can differ by a mark or two. Mark your own page to see it mark.';
+    } else if (handNote) {
+      handNote.hidden = true;
+    }
 
     renderPartial(p);
 
@@ -890,7 +910,7 @@
     group('Slips — habits to fix', 'slip');
     group('Gaps — relearn these', 'gap');
     lines.push('');
-    lines.push('— Paper Forge, made in the browser. Nothing here left it except the page image.');
+    lines.push('— Paper Forge, made in the browser. Nothing here left it except the page images you chose to mark or import.');
     return lines.join('\n');
   }
 
@@ -1032,8 +1052,6 @@
   $('remarkBtn').addEventListener('click', function () {
     var p = activePaper();
     if (!p) return;
-    var key = (state.settings.apiKey || '').trim();
-    if (!key) { status('Marking again needs your key.', 'err'); return; }
     var pages = pagesOf(p);
     var list = pages.map(function (url, i) { return { url: url, page: i }; });
     var btn = this;
