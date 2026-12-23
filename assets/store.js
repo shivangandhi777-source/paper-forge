@@ -28,9 +28,26 @@
   function save(state) {
     try {
       localStorage.setItem(KEY, JSON.stringify(state));
-      return true;
+      return { ok: true };
     } catch (e) {
-      return false; /* usually the quota, from a very large photo */
+      /* Usually the quota, from a very large photo. Say so instead of pretending. */
+      var quota = !!(e && (e.name === 'QuotaExceededError' || e.name === 'NS_ERROR_DOM_QUOTA_REACHED' || e.code === 22));
+      return { ok: false, quota: quota, reason: e && e.name ? e.name : 'unknown' };
+    }
+  }
+
+  /* Last resort when the browser is full: keep the marks, the questions and the plan,
+     and drop the page images, which are the part that fills a browser up. */
+  function saveWithoutPages(state) {
+    var copy;
+    try { copy = JSON.parse(JSON.stringify(state)); } catch (e) { return { ok: false, quota: false }; }
+    if (copy.draft) copy.draft.pages = [];
+    (copy.papers || []).forEach(function (p) { p.pages = []; });
+    try {
+      localStorage.setItem(KEY, JSON.stringify(copy));
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, quota: true };
     }
   }
 
@@ -43,5 +60,5 @@
   }
 
   root.PF = root.PF || {};
-  root.PF.store = { load: load, save: save, clear: clear, uid: uid, KEY: KEY };
+  root.PF.store = { load: load, save: save, saveWithoutPages: saveWithoutPages, clear: clear, uid: uid, KEY: KEY };
 })(typeof window !== 'undefined' ? window : globalThis);

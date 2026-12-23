@@ -23,8 +23,32 @@
     return { pages: [], pageName: '', subject: '', chapter: '', questions: [blankQ('Q1')] };
   }
   function fmt(n) { return (Math.round(n * 10) / 10).toString(); }
+  /* Two tabs share one key. Whichever saves last wins, silently, so the other tab is told
+     and stopped before it can overwrite work it never saw. */
+  var otherTabWrote = false;
+  if (typeof window !== 'undefined' && window.addEventListener) {
+    window.addEventListener('storage', function (e) {
+      if (e.key !== PF.store.KEY) return;
+      otherTabWrote = true;
+      status('Another tab saved a newer version of this paper. Reload to work on that one; saving here would overwrite it.', 'err');
+    });
+  }
+
   function save() {
-    if (!PF.store.save(state)) status('Saved the marks, but this browser is full, so the photo was not kept.', 'err');
+    if (otherTabWrote) {
+      status('Another tab saved a newer version of this paper. Reload to work on that one; saving here would overwrite it.', 'err');
+      return false;
+    }
+    var r = PF.store.save(state);
+    if (r && r.ok) return true;
+    /* The browser is full. Keep what can be kept, and say exactly what was and was not. */
+    var lite = PF.store.saveWithoutPages(state);
+    if (lite && lite.ok) {
+      status('This browser is full, so the photo could not be kept. The marks and the plan are saved; load the page again to keep working.', 'err');
+      return false;
+    }
+    status('This browser is full, so nothing was saved. Remove a page, or clear an old paper from the settings, then try again.', 'err');
+    return false;
   }
   function status(msg, kind) {
     var el = $('status');
