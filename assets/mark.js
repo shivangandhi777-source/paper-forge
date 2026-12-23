@@ -151,6 +151,9 @@
     return {
       questions: questions,
       notes: String((raw && raw.notes) || '').slice(0, 600),
+      /* Whether a person checked these marks rather than the model: it travels with the card
+         so the page can say which one it is looking at. */
+      handChecked: !!(raw && raw.handChecked),
       summary: summarize(questions)
     };
   }

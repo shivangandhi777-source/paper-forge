@@ -125,12 +125,9 @@
       if (declared.length && !declaredByKey[k]) problems.push('question ' + q.number + ' is not one of the paper\'s questions');
     });
 
-    /* One page of a longer paper may hold only some questions; a single sheet must hold them all. */
-    if (!opts.partial && declared.length) {
-      declared.forEach(function (d) {
-        if (!seen[root.PF.mark.keyOf(d.number)]) problems.push('question ' + d.number + ' is missing');
-      });
-    }
+    /* A question whose answer is not on the page is left out on purpose (the prompt says so),
+       and normalize() puts it back at zero. Asking again for it costs a call and produces a
+       disagreement that is not one. */
 
     qs.forEach(function (q) {
       var d = declaredByKey[root.PF.mark.keyOf(q.number)];
@@ -187,7 +184,9 @@
         e.status = 0;
         throw e;
       }).catch(function (err) {
-        var again = n === 0 && (err.status === 502 || err.status === 503 || err.status === 504 || err.status === 0);
+        /* One attempt can now take 46 seconds, so a 504 is not retried behind the student's
+           back: the service has already waited, and it says what to do. */
+        var again = n === 0 && (err.status === 502 || err.status === 503 || err.status === 0);
         if (!again) throw err;
         return new Promise(function (r) { setTimeout(r, 1500); }).then(function () { return attempt(1); });
       });
@@ -204,6 +203,9 @@
     if (err && err.status === 413) return 'That image is too big for the free service. Try a smaller photo.';
     if (err && err.status === 415) return 'The service takes JPEG or PNG photos only.';
     if (err && err.status === 0) return 'Could not reach the marking service. Check the connection, press "Load the sample sheet" to see the app working, or add your own key in settings.';
+    /* The service writes its own advice for a timeout or a refusal, and it is better than
+       anything written here: pass it through when it is a real sentence. */
+    if (err && (err.status === 502 || err.status === 504) && err.message && err.message.length > 30) return err.message;
     return 'The marking service could not answer. The sample paper still works, and your own key always works.';
   }
 
