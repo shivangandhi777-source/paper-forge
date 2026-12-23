@@ -1,8 +1,10 @@
 /* Paper Forge — practice. A timed second attempt on the sub-topics that cost marks,
    filtered by subject, chapter or sub-topic. The question is written by the shared
    service (one fixed operation, no image) and the original question stands in until
-   it arrives, or for good when the service cannot answer. What you tick at the end is
-   self-reported: the app does not re-mark the second attempt. */
+   it arrives, or for good when the service cannot answer. At the end the page the student
+   just wrote is photographed and the same marker reads it against the scheme for that
+   question; ticking the steps yourself is the other way to finish, and the card says
+   which of the two it is. */
 (function (root) {
   'use strict';
 
@@ -12,11 +14,33 @@
   var run = null;          /* {items, index, left, timer} */
   var GEN_KEY = 'paperforge.practice.v1';
 
+  /* Generated questions are kept so a repeated sub-topic does not cost another call, but
+     they are not kept forever: a week is long enough, and forty is enough for one student. */
+  var GEN_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+  var GEN_MAX = 40;
   function genCache() {
-    try { return JSON.parse(localStorage.getItem(GEN_KEY) || '{}'); } catch (e) { return {}; }
+    var map;
+    try { map = JSON.parse(localStorage.getItem(GEN_KEY) || '{}'); } catch (e) { return {}; }
+    var now = Date.now(), kept = {}, n = 0;
+    Object.keys(map).forEach(function (k) {
+      var e = map[k];
+      if (!e || !e.text) return;
+      if (e.at && now - e.at > GEN_TTL_MS) return;
+      kept[k] = e; n += 1;
+    });
+    if (n > GEN_MAX) {
+      var newest = Object.keys(kept).sort(function (x, y) { return (kept[y].at || 0) - (kept[x].at || 0); }).slice(0, GEN_MAX);
+      var trimmed = {};
+      newest.forEach(function (k) { trimmed[k] = kept[k]; });
+      kept = trimmed;
+    }
+    return kept;
   }
   function genSave(map) {
     try { localStorage.setItem(GEN_KEY, JSON.stringify(map)); } catch (e) { /* full */ }
+  }
+  function clearPracticeCache() {
+    try { localStorage.removeItem(GEN_KEY); } catch (e) { /* ignore */ }
   }
 
   /* Split "1 mark: ... 1 mark: ..." into steps the check phase can tick. */
@@ -176,7 +200,7 @@
           topic: topic, subject: it.subject, chapter: it.chapter, marks: it.marksTotal, avoid: it.text
         }).then(function (data) {
           if (!data || !data.text) throw new Error('empty');
-          var made = { text: String(data.text).slice(0, 500), marks: Number(data.marks) || it.marksTotal, scheme: String(data.scheme || '').slice(0, 900) };
+          var made = { text: String(data.text).slice(0, 500), marks: Number(data.marks) || it.marksTotal, scheme: String(data.scheme || '').slice(0, 900), at: Date.now() };
           var m = genCache(); m[topic] = made; genSave(m);
           it.gen = made;
           if (run && run.items[run.index] === it) paintQuestion();
@@ -466,5 +490,5 @@
   }
 
   root.PF = root.PF || {};
-  root.PF.quiz = { render: render, reset: reset, wire: wire, itemsFrom: itemsFrom, MAX_ITEMS: MAX_ITEMS };
+  root.PF.quiz = { render: render, reset: reset, wire: wire, itemsFrom: itemsFrom, clearPracticeCache: clearPracticeCache, MAX_ITEMS: MAX_ITEMS };
 })(typeof window !== 'undefined' ? window : globalThis);
