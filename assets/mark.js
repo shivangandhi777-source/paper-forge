@@ -117,11 +117,14 @@
         if (!q) {
           return {
             id: 'q' + (i + 1), number: String(d.number || ('Q' + (i + 1))), text: String(d.text || ''),
+            scheme: String(d.scheme || '').slice(0, 1600),
             marksAwarded: 0, marksTotal: round1(marks), box: null, page: 0, steps: []
           };
         }
         q.number = String(d.number || q.number);
         if (d.text) q.text = String(d.text).slice(0, 800);
+        /* The scheme belongs to the question it was typed for, so it travels with it. */
+        q.scheme = String(d.scheme || '').slice(0, 1600);
         if (marks > 0) {
           fitTotals(q.steps, marks);
           q.marksTotal = round1(marks);
