@@ -26,28 +26,73 @@
   /* Two tabs share one key. Whichever saves last wins, silently, so the other tab is told
      and stopped before it can overwrite work it never saw. */
   var otherTabWrote = false;
+  var knownRev = typeof state.rev === 'number' ? state.rev : 0;
+  var TAB = PF.store.uid();
+
+  /* A warning about saved data must outlive the next status line, so it lives in its own
+     bar above the page until a save actually succeeds. */
+  function saveWarn(text) {
+    var el = $('saveWarn');
+    if (!el) {
+      el = h('div', 'status err');
+      el.id = 'saveWarn';
+      el.style.cssText = 'position:sticky;top:0;z-index:60;margin:0;padding:10px 16px;border-radius:0;box-shadow:0 1px 6px rgba(0,0,0,.12)';
+      document.body.insertBefore(el, document.body.firstChild);
+    }
+    el.textContent = text;
+    el.hidden = false;
+  }
+  function clearSaveWarn() {
+    var el = $('saveWarn');
+    if (el) el.hidden = true;
+  }
+
+  function storedRev() {
+    try {
+      var raw = JSON.parse(localStorage.getItem(PF.store.KEY) || 'null');
+      return raw && typeof raw.rev === 'number' ? raw.rev : 0;
+    } catch (e) { return 0; }
+  }
+
   if (typeof window !== 'undefined' && window.addEventListener) {
     window.addEventListener('storage', function (e) {
       if (e.key !== PF.store.KEY) return;
       otherTabWrote = true;
-      status('Another tab saved a newer version of this paper. Reload to work on that one; saving here would overwrite it.', 'err');
+      saveWarn('Another tab saved a newer version of this paper. Reload to work on that one; saving here would overwrite it.');
     });
   }
 
   function save() {
-    if (otherTabWrote) {
-      status('Another tab saved a newer version of this paper. Reload to work on that one; saving here would overwrite it.', 'err');
-      return false;
-    }
+    var blocked = 'Another tab saved a newer version of this paper. Reload to work on that one; saving here would overwrite it.';
+    if (otherTabWrote) { saveWarn(blocked); return false; }
+    /* The storage event arrives after the other tab has written, so check the stored
+       revision before writing: two tabs saving at the same moment must not both win. */
+    if (storedRev() !== knownRev) { otherTabWrote = true; saveWarn(blocked); return false; }
+
+    state.rev = knownRev + 1;
+    state.writer = TAB;
     var r = PF.store.save(state);
-    if (r && r.ok) return true;
+    if (r && r.ok) {
+      knownRev = state.rev;
+      /* Two tabs can read the same revision in the same instant and both write. The stored
+         writer says whether the value that survived is ours. */
+      var back = null;
+      try { back = JSON.parse(localStorage.getItem(PF.store.KEY) || 'null'); } catch (e) { back = null; }
+      if (back && back.writer && back.writer !== TAB) {
+        saveWarn('Another tab wrote at the same moment. Your last change may not have been saved: reload to see the newest version.');
+        return false;
+      }
+      clearSaveWarn();
+      return true;
+    }
     /* The browser is full. Keep what can be kept, and say exactly what was and was not. */
     var lite = PF.store.saveWithoutPages(state);
     if (lite && lite.ok) {
-      status('This browser is full, so the photo could not be kept. The marks and the plan are saved; load the page again to keep working.', 'err');
+      knownRev = state.rev;
+      saveWarn('This browser is full, so the photo could not be kept. The marks and the plan are saved; load the page again to keep working.');
       return false;
     }
-    status('This browser is full, so nothing was saved. Remove a page, or clear an old paper from the settings, then try again.', 'err');
+    saveWarn('This browser is full, so nothing was saved. Remove a page, or clear an old paper from the settings, then try again.');
     return false;
   }
   function status(msg, kind) {

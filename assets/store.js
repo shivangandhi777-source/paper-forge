@@ -7,7 +7,8 @@
     papers: [],
     activeId: null,
     horizon: 7,
-    draft: null
+    draft: null,
+    rev: 0
   };
 
   function clone(o) { return JSON.parse(JSON.stringify(o)); }
@@ -21,7 +22,8 @@
       papers: Array.isArray(raw.papers) ? raw.papers : [],
       activeId: raw.activeId || null,
       horizon: raw.horizon || DEFAULTS.horizon,
-      draft: raw.draft || null
+      draft: raw.draft || null,
+      rev: typeof raw.rev === 'number' ? raw.rev : 0
     };
   }
 
