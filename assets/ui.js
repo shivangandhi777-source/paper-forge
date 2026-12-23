@@ -827,7 +827,7 @@
       canvas.width = Math.round(img.naturalWidth * scale);
       canvas.height = Math.round(img.naturalHeight * scale);
       ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-      if ($('redpen').checked) redPen(ctx, canvas.width, canvas.height, p.card, activePage);
+      if ($('redpen').checked) redPen(ctx, canvas.width, canvas.height, p.card, activePage, canvas.clientWidth);
     };
     img.onerror = function () { ctx.clearRect(0, 0, canvas.width, canvas.height); };
     img.src = pages[activePage];
@@ -846,9 +846,14 @@
   var hitBoxes = [];
   var activeQ = null;
 
-  function redPen(ctx, W, H, card, page) {
+  function redPen(ctx, W, H, card, page, shownWidth) {
     hitBoxes = [];
     var unit = W / 900;
+    /* The canvas is drawn at image resolution and then scaled down to fit the screen, so a
+       font sized only in image pixels is tiny on a phone. Ask for a legible size in screen
+       pixels and convert, keeping the image-relative size as the floor. */
+    var shown = shownWidth || W;
+    var cssScale = shown / W;
     ctx.save();
     ctx.strokeStyle = 'rgba(191,58,43,0.85)';
     ctx.fillStyle = 'rgba(191,58,43,0.95)';
@@ -876,19 +881,22 @@
       ctx.restore();
       ctx.lineWidth = Math.max(1.6, 2 * unit);
 
-      var fs = Math.round(21 * unit);
+      var fs = Math.max(Math.round(21 * unit), Math.min(Math.round(13 / (cssScale || 1)), Math.round(H * 0.05)));
       ctx.font = 'italic 600 ' + fs + 'px "Segoe Script","Bradley Hand","Comic Sans MS",cursive';
       ctx.textAlign = 'right';
       var label = lost > 0 ? '−' + fmt(lost) : '✓';
       ctx.fillText(label, x + w - 6 * unit, y + fs + 2 * unit);
 
-      if (lost > 0) {
+      /* On a narrow screen the sheet is drawn at a quarter of its size, so a written reason
+         would either be unreadable or collide with the next question. There the mark stays on
+         the page and the reason is one tap away, in the box's own tooltip and the list below. */
+      if (lost > 0 && cssScale >= 0.5) {
         var why = '';
         for (var i = 0; i < q.steps.length; i++) {
           if (q.steps[i].verdict !== 'correct') { why = q.steps[i].concept; break; }
         }
         if (why) {
-          var fs2 = Math.round(15 * unit);
+          var fs2 = Math.max(Math.round(15 * unit), Math.min(Math.round(10.5 / (cssScale || 1)), Math.round(H * 0.04)));
           ctx.font = 'italic ' + fs2 + 'px "Segoe Script","Bradley Hand","Comic Sans MS",cursive';
           ctx.textAlign = 'left';
           ctx.globalAlpha = 0.9;
@@ -1003,7 +1011,10 @@
     tip.appendChild(document.createTextNode(r.body));
     tip.hidden = false;
     var wrap = $('canvaswrap');
-    var left = Math.min(Math.max(8, hit.x / scaleX + 12), Math.max(8, rect.width - 300));
+    var room = (wrap ? wrap.clientWidth : rect.width) - 16;
+    tip.style.maxWidth = Math.max(160, room) + 'px';
+    var tipW = tip.offsetWidth || Math.min(300, room);
+    var left = Math.min(Math.max(8, hit.x / scaleX + 12), Math.max(8, (wrap ? wrap.clientWidth : rect.width) - tipW - 8));
     var below = (hit.y + hit.h) / scaleY + 8;
     var top = (below + 90 < rect.height) ? below : Math.max(8, hit.y / scaleY - 86);
     tip.style.left = left + 'px';
@@ -1135,8 +1146,17 @@
   if (state.draft.sample) $('sampleNote').hidden = false;
 
   /* index.html#sample opens with the sample paper already marked, for a quick look. */
-  if (location.hash === '#sample' && !activePaper()) {
-    loadSample();
-    setTimeout(function () { $('markBtn').click(); }, 200);
+  if (location.hash === '#sample') {
+    if (!activePaper()) {
+      loadSample();
+      /* Load the sample and press mark in the same turn: the sheet is pre-marked, so this
+         needs no network and cannot lose a race with a timer and leave the demo on an empty
+         Paper tab. */
+      $('markBtn').click();
+    } else {
+      /* A returning visitor already has a paper: #sample should still land on the marks,
+         which is what the link promises. */
+      show('marks');
+    }
   }
 })(typeof window !== 'undefined' ? window : globalThis);
