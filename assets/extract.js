@@ -156,8 +156,25 @@
         headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
         body: JSON.stringify(payload)
       }).then(function (res) {
-        return res.json().then(function (j) {
-          if (!res.ok || !j || j.ok === false) {
+        return res.text().then(function (raw) {
+          var j = null;
+          try { j = JSON.parse(raw); } catch (e) { j = null; }
+          if (!j) {
+            /* The host answered with its own page instead of ours, which means the function
+               was cut off before it could answer. That is a service failure, not a bug in
+               the app, and it must not surface as a JSON parse error to a student. */
+            var cut = new Error(res.status === 413
+              ? 'That photo is too large for the free service. A smaller photo usually fixes it.'
+              : res.status === 429
+                ? 'The free service is busy right now.'
+                : res.status >= 400 && res.status < 500
+                  ? 'The service refused that request (' + res.status + ').'
+                  : 'The free service was cut off before it answered.');
+            /* Keep a client error as itself: a 413 or a 429 must not be replayed as a 502. */
+            cut.status = res.status >= 400 ? res.status : 502;
+            throw cut;
+          }
+          if (!res.ok || j.ok === false) {
             var e = new Error((j && j.error) || 'service');
             e.status = res.status;
             e.scope = j && j.scope;
@@ -170,7 +187,7 @@
         e.status = 0;
         throw e;
       }).catch(function (err) {
-        var again = n === 0 && (err.status === 502 || err.status === 503 || err.status === 0);
+        var again = n === 0 && (err.status === 502 || err.status === 503 || err.status === 504 || err.status === 0);
         if (!again) throw err;
         return new Promise(function (r) { setTimeout(r, 1500); }).then(function () { return attempt(1); });
       });
