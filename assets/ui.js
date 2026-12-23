@@ -319,7 +319,18 @@
           if (card.warnings && card.warnings.length) {
             warnings.push((list.length > 1 ? 'Page ' + (item.page + 1) + ': ' : '') + card.warnings.join('; '));
           }
-          mergeInto(raw, card.questions.map(function (q) { return q; }), item.page);
+          /* Questions with no steps means the page was read as blank: nothing was found on
+             it. That is a page to photograph again, not a paper worth zero. */
+          var read = (card.questions || []).filter(function (q) { return (q.steps || []).length; });
+          if (!read.length) {
+            failed.push({
+              page: item.page,
+              message: (list.length > 1 ? 'Page ' + (item.page + 1) + ' of ' + list.length + ': ' : '') +
+                'nothing could be read on this page. Photograph it again, flat and in good light.'
+            });
+            return;
+          }
+          mergeInto(raw, read, item.page);
         }).catch(function (err) {
           failed.push({ page: item.page, message: err.message });
         });
