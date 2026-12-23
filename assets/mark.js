@@ -160,6 +160,18 @@
     questions.forEach(function (q) {
       awarded += q.marksAwarded;
       total += q.marksTotal;
+      /* A question that came back with no steps at all still lost its marks. Without this
+         the score says 0 out of 11 and the patch says nothing was lost. */
+      if (!q.steps.length) {
+        var goneHere = Math.max(0, q.marksTotal - q.marksAwarded);
+        if (goneHere > 0) {
+          var k = map['not read from the page'] || (map['not read from the page'] = { name: 'not read from the page', lost: 0, total: 0, questions: [] });
+          k.lost += goneHere;
+          k.total += q.marksTotal;
+          gapLost += goneHere;
+          if (k.questions.indexOf(q.number) < 0) k.questions.push(q.number);
+        }
+      }
       q.steps.forEach(function (s) {
         var gone = Math.max(0, s.marksTotal - s.marksAwarded);
         if (s.kind === 'slip') slipLost += gone; else gapLost += gone;
