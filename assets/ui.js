@@ -367,6 +367,24 @@
     return raw;
   }
 
+  /* A page can be a data URL (a photo the student chose) or a plain path (the sample
+     sheet that ships with the app). The marker takes data URLs, so anything else is read
+     in the browser first. */
+  function asDataUrl(url) {
+    if (/^data:/i.test(url)) return Promise.resolve(url);
+    return fetch(url).then(function (r) {
+      if (!r.ok) throw new Error('That page could not be read.');
+      return r.blob();
+    }).then(function (blob) {
+      return new Promise(function (res, rej) {
+        var fr = new FileReader();
+        fr.onload = function () { res(String(fr.result)); };
+        fr.onerror = function () { rej(new Error('That page could not be read.')); };
+        fr.readAsDataURL(blob);
+      });
+    });
+  }
+
   function markPages(list, declared, onProgress) {
     var raw = [];
     var failed = [];
@@ -377,8 +395,8 @@
         onProgress(i + 1, list.length);
         /* A short gap between pages keeps a burst of calls under the free tier's rate limit. */
         return new Promise(function (res) { setTimeout(res, i === 0 ? 0 : 400); }).then(function () {
-        return PF.extract.run({
-          imageDataUrl: item.url,
+        return asDataUrl(item.url).then(function (dataUrl) { return PF.extract.run({
+          imageDataUrl: dataUrl,
           questions: declared,
           apiKey: state.settings.apiKey,
           model: state.settings.model,
@@ -404,7 +422,7 @@
             return;
           }
           mergeInto(raw, read, item.page);
-        }).catch(function (err) {
+        }); }).catch(function (err) {
           failed.push({ page: item.page, message: err.message });
         });
         });
