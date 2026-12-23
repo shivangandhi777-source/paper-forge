@@ -560,7 +560,7 @@
     if (p.sample) bits.push('sample sheet');
     if (pagesOf(p).length > 1) bits.push(pagesOf(p).length + ' pages');
     if (p.failedPages && p.failedPages.length && !p.partialAccepted) bits.push('partial: ' + (pagesOf(p).length - p.failedPages.length) + ' of ' + pagesOf(p).length + ' pages marked, not a final score');
-    if (p.sample) bits.push('marked by hand for the demo');
+    if (p.card && p.card.handChecked) bits.push('marked by hand for the demo');
     $('scoreLine').textContent = bits.join(' · ');
     $('scoreWork').textContent = p.card.questions.map(function (q) { return fmt(q.marksAwarded); }).join(' + ')
       + ' = ' + fmt(s.awarded) + ' of ' + fmt(s.total) + '. ';
@@ -569,7 +569,7 @@
     /* The sample is a hand-checked card, and a judge should know that before comparing it
        with what the model says about the same page. */
     var handNote = $('sampleHandNote');
-    if (p.sample) {
+    if (p.card && p.card.handChecked) {
       if (!handNote) {
         handNote = h('p', 'hint small');
         handNote.id = 'sampleHandNote';
