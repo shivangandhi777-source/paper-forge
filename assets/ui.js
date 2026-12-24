@@ -438,7 +438,12 @@
       scheme.value = q.scheme || '';
 
       num.addEventListener('input', function () { q.number = this.value; save(); });
-      marks.addEventListener('input', function () { q.marks = Math.max(1, Number(this.value) || 1); save(); });
+      marks.addEventListener('input', function () {
+        var v = Math.round(Number(this.value));
+        if (!isFinite(v) || v < 1) v = 1;
+        if (v > 100) { v = 100; this.value = '100'; status('One question is worth at most 100 marks here, so the box says 100. If the paper really is worth more, split the question.', 'err'); }
+        q.marks = v; save();
+      });
       qtext.addEventListener('input', function () { q.text = this.value; save(); });
       scheme.addEventListener('input', function () { q.scheme = this.value; save(); });
       del.addEventListener('click', function () {
@@ -490,6 +495,8 @@
           var k = PF.mark.keyOf(q.number);
           if (have[k]) return;
           have[k] = true;
+          var m = Math.round(Number(q.marks));
+          q.marks = isFinite(m) && m >= 1 ? Math.min(100, m) : 1;
           state.draft.questions.push(q);
           added++;
         });
@@ -571,6 +578,7 @@
     var raw = [];
     var failed = [];
     var warnings = [];
+    var pageNotes = [];   /* pages left out, which is not the same as a reply that disagreed */
     var chain = Promise.resolve();
     list.forEach(function (item, i) {
       chain = chain.then(function () {
@@ -600,7 +608,7 @@
                answers on it. Nagging about it would asterisk a score that is complete, so it
                is noted and left out. A single page that reads as blank is still a failure. */
             if (list.length > 1) {
-              warnings.push('Page ' + (item.page + 1) + ' has nothing on it, so it was left out.');
+              pageNotes.push('Page ' + (item.page + 1) + ' had nothing on it, so it was left out of the marks.');
               return;
             }
             failed.push({
@@ -616,7 +624,7 @@
         });
       });
     });
-    return chain.then(function () { return { raw: raw, failed: failed, warnings: warnings }; });
+    return chain.then(function () { return { raw: raw, failed: failed, warnings: warnings, pageNotes: pageNotes }; });
   }
 
   /* ---------- the second way in: a page a teacher already marked ---------- */
@@ -759,7 +767,7 @@
     btn.disabled = true;
     var declared = JSON.parse(JSON.stringify(qs));
 
-    function done(card, wasSample, raw, failed, warnings) {
+    function done(card, wasSample, raw, failed, warnings, pageNotes) {
       var paper = {
         id: PF.store.uid('p'),
         at: new Date().toISOString(),
@@ -771,6 +779,7 @@
         card: card,
         sample: !!wasSample,
         warnings: warnings || [],
+        pageNotes: pageNotes || [],
         failedPages: (failed || []).map(function (f) { return f.page; })
       };
       state.papers.unshift(paper);
@@ -819,7 +828,7 @@
         status(first ? first.message : 'Nothing could be read from that sheet. Try a clearer photo.', 'err');
         return;
       }
-      done(PF.mark.normalize({ questions: out.raw }, declared), false, out.raw, out.failed, out.warnings);
+      done(PF.mark.normalize({ questions: out.raw }, declared), false, out.raw, out.failed, out.warnings, out.pageNotes);
     }).catch(function (err) {
       clearInterval(tick);
       btn.disabled = false;
@@ -879,6 +888,7 @@
         p.card = PF.mark.normalize({ questions: p.raw }, p.questions);
       }
       p.warnings = (p.warnings || []).concat(all.warnings || []);
+      p.pageNotes = (p.pageNotes || []).concat(all.pageNotes || []);
       p.failedPages = all.failed.map(function (f) { return f.page; });
       save(); renderAll();
       status(p.failedPages.length ? 'Still could not mark page ' + p.failedPages.join(', ') + '.' : 'Those pages are marked now.', p.failedPages.length ? 'err' : 'ok');
@@ -1021,8 +1031,14 @@
     if (p.warnings && p.warnings.length) {
       var warn = h('div', 'card warncard');
       warn.appendChild(h('h2', null, 'Marked twice, and the two disagreed'));
-      warn.appendChild(h('p', 'hint', 'The sheet was marked again because the first reply did not add up: ' + p.warnings.join(' · ') + '. What is below is the second reply, so read these marks a little more carefully, or press Mark again.'));
+      warn.appendChild(h('p', 'hint', 'The sheet was marked a second time because the first reply did not add up: ' + p.warnings.join(' · ') + '. What is below is the second reply, so read these marks a little more carefully, or press Mark again.'));
       wrap.appendChild(warn);
+    }
+    if (p.pageNotes && p.pageNotes.length) {
+      var left = h('div', 'card warncard');
+      left.appendChild(h('h2', null, 'A page was left out'));
+      left.appendChild(h('p', 'hint', p.pageNotes.join(' ') + ' A page with nothing on it is usually the cover or a page you did not answer, so it does not change the marks. If that page does have answers on it, photograph it again and press Mark.'));
+      wrap.appendChild(left);
     }
     p.card.questions.forEach(function (q) {
       var card = h('div', 'qcard');
@@ -1580,6 +1596,7 @@
       p.raw = out.raw;
       p.card = PF.mark.normalize({ questions: out.raw }, p.questions);
       p.warnings = out.warnings || [];
+      p.pageNotes = out.pageNotes || [];
       p.failedPages = out.failed.map(function (f) { return f.page; });
       save(); renderAll();
       status('Marked again. Same paper, a second opinion.', 'ok');
