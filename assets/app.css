@@ -275,6 +275,10 @@ footer{max-width:900px;margin:0 auto;padding:0 clamp(16px,4vw,48px) 48px;color:v
 .modes .mode:hover{border-color:var(--ink-3)}
 .modes .mode.on{background:var(--card);border-color:var(--red);box-shadow:var(--shadow)}
 .modes .mode.on b{color:var(--red)}
+/* a mode that is not switched on yet: readable, plainly off, not a dead end */
+.modes .mode.soon-off{opacity:.62;cursor:default}
+.modes .mode.soon-off:hover{border-color:var(--line)}
+.modes .mode .soon{display:inline-block;margin-top:6px;font-size:11px;letter-spacing:.05em;text-transform:uppercase;color:var(--ink-3);border:1px solid var(--line-2);border-radius:999px;padding:2px 8px}
 
 /* what the teacher marked, explained */
 .mistakeq{border-top:1px dashed var(--line-2);padding-top:14px;margin-top:14px}
@@ -288,3 +292,12 @@ footer{max-width:900px;margin:0 auto;padding:0 clamp(16px,4vw,48px) 48px;color:v
 .mistake .what b{color:var(--red)}
 .mistake .fix b{color:var(--green)}
 .steptext .fixline{display:block;margin-top:3px;font-size:13px;color:var(--green)}
+
+/* A thumb is not a mouse: the delete control sat at 19x18 next to a text field, and the
+   tabs at 38px. Both are now comfortable to hit. */
+.qdel { min-width: 34px; min-height: 34px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
+.tabs button { min-height: 44px; }
+@media (max-width: 520px) {
+  .qdel { min-width: 40px; min-height: 40px; }
+  .qmarks { min-height: 36px; }
+}
