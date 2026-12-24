@@ -152,6 +152,15 @@
         return res.text().then(function (raw) {
           var j = null;
           try { j = JSON.parse(raw); } catch (e) { j = null; }
+          /* The status decides what happened, not the body. A 429 is a rate limit even when
+             it arrives as the host's own page with no JSON at all, and it must never be
+             reported as the student's photo being unreadable. */
+          if (res.status === 429) {
+            var lim = new Error((j && j.error) || 'rate limited');
+            lim.status = 429;
+            lim.scope = j && j.scope;
+            throw lim;
+          }
           if (!j) {
             /* The host answered with its own page instead of ours, which means the function
                was cut off before it could answer. That is a service failure, not a bug in
@@ -192,13 +201,14 @@
       if (s === 'hour') return 'This browser has marked all the pages one person can mark in an hour on the free service. It frees up as the hour rolls on, so wait a few minutes and press mark again. The sample sheet marks itself in the meantime.';
       if (s === 'day') return 'This browser has marked all the pages one person can mark in a day on the free service. It resets after midnight, so press mark again tomorrow, or add your own free key in settings. The sample sheet works in the meantime.';
       if (s === 'global') return 'The free service has marked all the pages it can for everyone today. It resets after midnight, so press mark again tomorrow, or add your own free key in settings. The sample sheet works in the meantime.';
-      return (err.message && err.message.length > 40)
-        ? err.message
-        : 'The free marking service is busy right now. Press "Load the sample sheet" to see the whole flow in one click, or add your own free key in settings.';
+      /* No scope in the reply: say the most common one plainly rather than "busy". */
+      return 'This browser has marked all the pages one person can mark in an hour on the free service. It frees up as the hour rolls on, so wait a few minutes and press mark again. The sample sheet marks itself in the meantime.';
     }
     if (err && err.status === 413) return 'That image is too big for the free service. Try a smaller photo.';
     if (err && err.status === 415) return 'The service takes JPEG or PNG photos only.';
-    if (err && err.status === 0) return 'Could not reach the marking service. Check the connection, press "Load the sample sheet" to see the app working, or add your own key in settings.';
+    /* A failed fetch hides the real status from us, so do not claim the connection is at
+       fault and never suggest the photo is. Say both plausible causes and what to do. */
+    if (err && err.status === 0) return 'The marking service did not answer, which is usually a busy minute or a dropped connection. Press mark again in a moment, or load the sample sheet to see the app working, or add your own free key in settings.';
     /* The service writes its own advice for a timeout or a refusal, and it is better than
        anything written here: pass it through when it is a real sentence. */
     if (err && (err.status === 502 || err.status === 503 || err.status === 504) && err.message && err.message.length > 30) return err.message;
@@ -329,7 +339,12 @@
     }, function (err) {
       clear();
       if (err && err.name === 'AbortError') throw new Error('The model took longer than two minutes. Try a smaller photo, or the faster model.');
-      if (err && err.status) throw new Error(friendlyError(err.status, err.body));
+      if (err && err.status) {
+        var e2 = new Error(proxyError(err));
+        e2.status = err.status;
+        e2.scope = err.scope;
+        throw e2;
+      }
       throw new Error(err && err.message ? err.message : 'Could not reach Google. Check the connection and try again.');
     });
   }
