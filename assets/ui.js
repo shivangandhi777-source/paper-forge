@@ -1055,7 +1055,15 @@
       if (q.text) card.appendChild(h('p', 'hint small', q.text));
       var list = h('ul', 'steps');
       if (!q.steps.length) {
-        list.appendChild(h('li', 'step', 'No answer for this question was found on the sheet.'));
+        /* Three different things, and only one of them is a failure to read the page. A
+           question the teacher gave full marks is the answer being right, not missing. */
+        var reviewMode = !!(p.card && p.card.mode === 'review');
+        var full = q.marksTotal > 0 && fmt(q.marksAwarded) === fmt(q.marksTotal);
+        var line;
+        if (full) line = 'Full marks: nothing was deducted for this question.';
+        else if (reviewMode) line = 'The teacher took ' + fmt(q.marksTotal - q.marksAwarded) + ' off this question, and what they took it off for could not be read from the page.';
+        else line = 'No answer for this question was found on the sheet.';
+        list.appendChild(h('li', 'step', line));
       }
       q.steps.forEach(function (s) {
         var li = h('li', 'step');
