@@ -125,10 +125,52 @@
     if (b) show(b.dataset.goto);
   });
   Array.prototype.forEach.call(document.querySelectorAll('.tabs button'), function (b) {
-    b.addEventListener('click', function () { if (!b.disabled) show(b.dataset.tab); });
+    b.addEventListener('click', function () {
+      if (!b.disabled) show(b.dataset.tab);
+      if (b.dataset.tab === 'paper' && reviewReady !== true) probeMarkedMode();
+    });
   });
 
   /* ---------- the two ways in ---------- */
+  /* The teacher-marked mode needs a route on the reading service (assets/review.js,
+     PROXY + '/api/review'). That route is not deployed yet, and a button that fails
+     when it is tapped is worse than an honest gap: so the option checks the service
+     itself and stays plainly switched off until it answers. When the route is live
+     this opens on its own, with no change to review.js. */
+  var REVIEW_PROBE = 'https://paper-forge-proxy.vercel.app/api/review';
+  var reviewReady = null;   /* null = not asked yet, true = answers, false = not switched on */
+
+  function markedButton() { return document.querySelector('#modes .mode[data-mode="marked"]'); }
+
+  function gateMarkedMode() {
+    var btn = markedButton();
+    if (!btn) return;
+    var on = reviewReady === true;
+    var tag = btn.querySelector('.soon');
+    if (tag) tag.hidden = on;
+    btn.classList.toggle('soon-off', !on);
+    btn.setAttribute('aria-disabled', on ? 'false' : 'true');
+    btn.title = on ? '' : 'This mode is not switched on yet: the reading service it needs is not live.';
+    if (!on && state.draft.mode === 'marked') {
+      state.draft.mode = 'scheme';
+      save();
+      applyMode();
+    }
+  }
+
+  function probeMarkedMode() {
+    if (reviewReady === true) return;
+    var ctrl = root.AbortController ? new root.AbortController() : null;
+    var timer = setTimeout(function () { if (ctrl) ctrl.abort(); }, 5000);
+    var done = function (ok) { clearTimeout(timer); reviewReady = ok; gateMarkedMode(); };
+    /* A POST with no image: a live route answers with its own 400 (route exists, nothing
+       sent); a route that is not deployed answers 404, which carries no CORS header and
+       so arrives here as a failed fetch. Either failure means not switched on. */
+    fetch(REVIEW_PROBE, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}', signal: ctrl ? ctrl.signal : undefined })
+      .then(function (r) { done(r.status !== 404); })
+      .catch(function () { done(false); });
+  }
+
   function applyMode() {
     var mode = state.draft.mode === 'marked' ? 'marked' : 'scheme';
     Array.prototype.forEach.call(document.querySelectorAll('#modes .mode'), function (b) {
@@ -144,6 +186,10 @@
   }
   Array.prototype.forEach.call(document.querySelectorAll('#modes .mode'), function (b) {
     b.addEventListener('click', function () {
+      if (b.dataset.mode === 'marked' && reviewReady !== true) {
+        status('Reading a page your teacher already marked is not switched on yet: the service behind it is not live. Marking with a scheme works now, and the sample is on the Marks tab.', 'err');
+        return;
+      }
       state.draft.mode = b.dataset.mode === 'marked' ? 'marked' : 'scheme';
       save(); applyMode();
       if (state.draft.mode === 'marked') {
@@ -166,11 +212,17 @@
   /* ---------- the sheet ---------- */
   function setPages(list, name) {
     state.draft.pages = list;
+    /* A hint from the photo that is no longer here would be a lie about this one. */
+    state.draft.photoHint = '';
     state.draft.pageName = name || '';
     $('thumb').hidden = false;
     $('drop').hidden = true;
     $('preview').src = list[0];
-    var badge = list.length > 1 ? ('PDF · ' + list.length + ' pages') : (name || 'Photo');
+    if ($('addPage')) $('addPage').hidden = list.length >= PF.pdf.MAX_PAGES;
+    var badge;
+    var isPdf = state.draft.pagePdf || /\.pdf$/i.test(name || '');
+    if (list.length > 1) badge = isPdf ? ('PDF · ' + list.length + ' pages') : (list.length + ' photos');
+    else badge = name || 'Photo';
     $('imgBadge').textContent = badge;
     save(); stages();
   }
@@ -204,6 +256,91 @@
     });
   }
 
+  /* Several photos at once, or one after another, become pages of the same paper: a student
+     photographing three notebook pages should not have to find a PDF converter first. */
+  /* A dim or soft photo still marks, but it can cost marks that were earned. Look at the
+     pixels here, cheaply, and say so instead of letting the card state a wrong number. */
+  function photoHint(dataUrl) {
+    return new Promise(function (resolve) {
+      var img = new Image();
+      img.onload = function () {
+        try {
+          var w = 160, h = Math.max(1, Math.round(img.height * (160 / img.width)));
+          var c = document.createElement('canvas');
+          c.width = w; c.height = h;
+          var ctx = c.getContext('2d');
+          ctx.drawImage(img, 0, 0, w, h);
+          var d = ctx.getImageData(0, 0, w, h).data;
+          var sum = 0, sharp = 0, n = 0;
+          for (var y = 0; y < h - 1; y++) {
+            for (var x = 0; x < w - 1; x++) {
+              var i = (y * w + x) * 4;
+              var l = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+              var i2 = (y * w + x + 1) * 4;
+              var l2 = 0.299 * d[i2] + 0.587 * d[i2 + 1] + 0.114 * d[i2 + 2];
+              sum += l;
+              sharp += Math.abs(l - l2);
+              n++;
+            }
+          }
+          var mean = n ? sum / n : 0;
+          var edge = n ? sharp / n : 0;
+          /* Conservative on purpose: a photo that is merely dull still marks well, and a
+             warning nobody needs is noise. These fire only when it is clearly bad. */
+          if (mean < 100) resolve('This photo is very dark, and a dark photo can lose marks that were earned. A brighter one marks more reliably.');
+          else if (edge < 1.5) resolve('This photo is very soft or out of focus, and a soft photo can lose marks that were earned. Hold the phone still and take it again if you can.');
+          else resolve('');
+        } catch (e) { resolve(''); }
+      };
+      img.onerror = function () { resolve(''); };
+      img.src = dataUrl;
+    });
+  }
+
+  /* One upload at a time. Two selections that overlap would otherwise both start from
+     the same list of pages, and whichever finished last would drop the other's photos. */
+  var uploads = Promise.resolve();
+
+  function takeFiles(files) {
+    var list = Array.prototype.slice.call(files || []);
+    if (!list.length) return;
+    var pdfs = list.filter(function (f) { return /\.pdf$/i.test(f.name) || f.type === 'application/pdf'; });
+    if (pdfs.length) {
+      if (list.length > 1) status('Reading the first PDF. Photos picked with it were ignored.', 'busy');
+      uploads = uploads.then(function () { return takeFile(pdfs[0]); });
+      return uploads;
+    }
+    uploads = uploads.then(function () {
+      /* Read the pages that are here now, not the ones that were here when the picker opened. */
+      var startFresh = !!state.draft.sample || !(state.draft.pages || []).length;
+      var base = startFresh ? [] : (state.draft.pages || []).slice();
+      var room = Math.max(0, PF.pdf.MAX_PAGES - base.length);
+      var use = list.slice(0, room);
+      if (!use.length) {
+        status('This paper already has ' + base.length + ' pages, which is the most one paper can hold. Remove a page first.', 'err');
+        return;
+      }
+      state.draft.sample = false;
+      $('sampleNote').hidden = true;
+      status('Reading ' + use.length + (use.length === 1 ? ' photo' : ' photos') + '…', 'busy');
+      return Promise.all(use.map(function (f) { return shrink(f); })).then(function (urls) {
+        state.draft.pagePdf = false;
+        setPages(base.concat(urls), use.length === 1 && !base.length ? (use[0].name || 'Photo') : '');
+        var total = base.length + urls.length;
+        var note = total + (total === 1 ? ' page' : ' pages') + ' ready. It stays in this browser.';
+        if (list.length > room) note += ' Only ' + room + ' more would fit in one paper.';
+        /* Every page gets looked at: a soft page 3 costs marks as surely as a soft page 1. */
+        return Promise.all(urls.map(function (u) { return photoHint(u); })).then(function (hints) {
+          var hint = hints.filter(function (x) { return !!x; })[0] || '';
+          state.draft.photoHint = hint;
+          save();
+          status(note + (hint ? ' ' + hint : ''), hint ? 'err' : 'ok');
+        });
+      });
+    }).catch(function (err) { status((err && err.message) || 'That photo could not be read.', 'err'); });
+    return uploads;
+  }
+
   function takeFile(file) {
     if (!file) return;
     /* A real upload replaces the sample, so the pre-marked shortcut must let go of it. */
@@ -215,6 +352,7 @@
       PF.pdf.pages(file, function (n, total) {
         status('Reading the PDF: page ' + n + ' of ' + total + '…', 'busy');
       }).then(function (out) {
+        state.draft.pagePdf = true;
         setPages(out.pages, file.name);
         var note = out.pages.length + (out.pages.length === 1 ? ' page' : ' pages') + ' ready. It stays in this browser.';
         if (out.truncated) note += ' The first ' + PF.pdf.MAX_PAGES + ' of ' + out.total + ' pages were kept, so one paper cannot run away with the free tier.';
@@ -226,12 +364,14 @@
     }
     status('Reading the photo…', 'busy');
     shrink(file).then(function (dataUrl) {
+      state.draft.pagePdf = false;
       setPages([dataUrl], file.name || 'Photo');
       status('Photo ready. It stays in this browser.', 'ok');
     }).catch(function (err) { status(err.message, 'err'); });
   }
 
-  $('file').addEventListener('change', function (e) { takeFile(e.target.files[0]); });
+  $('file').addEventListener('change', function (e) { takeFiles(e.target.files); });
+  if ($('addPage')) $('addPage').addEventListener('click', function () { $('file').click(); });
   var drop = $('drop');
   ['dragenter', 'dragover'].forEach(function (ev) {
     drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.add('over'); });
@@ -240,8 +380,7 @@
     drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.remove('over'); });
   });
   drop.addEventListener('drop', function (e) {
-    var f = e.dataTransfer.files && e.dataTransfer.files[0];
-    takeFile(f);
+    if (e.dataTransfer.files && e.dataTransfer.files.length) takeFiles(e.dataTransfer.files);
   });
 
   function loadSample() {
@@ -299,7 +438,12 @@
       scheme.value = q.scheme || '';
 
       num.addEventListener('input', function () { q.number = this.value; save(); });
-      marks.addEventListener('input', function () { q.marks = Math.max(1, Number(this.value) || 1); save(); });
+      marks.addEventListener('input', function () {
+        var v = Math.round(Number(this.value));
+        if (!isFinite(v) || v < 1) v = 1;
+        if (v > 100) { v = 100; this.value = '100'; status('One question is worth at most 100 marks here, so the box says 100. If the paper really is worth more, split the question.', 'err'); }
+        q.marks = v; save();
+      });
       qtext.addEventListener('input', function () { q.text = this.value; save(); });
       scheme.addEventListener('input', function () { q.scheme = this.value; save(); });
       del.addEventListener('click', function () {
@@ -351,6 +495,8 @@
           var k = PF.mark.keyOf(q.number);
           if (have[k]) return;
           have[k] = true;
+          var m = Math.round(Number(q.marks));
+          q.marks = isFinite(m) && m >= 1 ? Math.min(100, m) : 1;
           state.draft.questions.push(q);
           added++;
         });
@@ -432,6 +578,7 @@
     var raw = [];
     var failed = [];
     var warnings = [];
+    var pageNotes = [];   /* pages left out, which is not the same as a reply that disagreed */
     var chain = Promise.resolve();
     list.forEach(function (item, i) {
       chain = chain.then(function () {
@@ -461,7 +608,7 @@
                answers on it. Nagging about it would asterisk a score that is complete, so it
                is noted and left out. A single page that reads as blank is still a failure. */
             if (list.length > 1) {
-              warnings.push('Page ' + (item.page + 1) + ' has nothing on it, so it was left out.');
+              pageNotes.push('Page ' + (item.page + 1) + ' had nothing on it, so it was left out of the marks.');
               return;
             }
             failed.push({
@@ -477,7 +624,7 @@
         });
       });
     });
-    return chain.then(function () { return { raw: raw, failed: failed, warnings: warnings }; });
+    return chain.then(function () { return { raw: raw, failed: failed, warnings: warnings, pageNotes: pageNotes }; });
   }
 
   /* ---------- the second way in: a page a teacher already marked ---------- */
@@ -573,6 +720,12 @@
       save();
       renderAll();
       show('marks');
+      /* Marking lands on the Marks tab, so the photo warning has to be there too, not
+         only in the status line on the Paper tab. */
+      if ($('markHint')) {
+        $('markHint').hidden = !state.draft.photoHint;
+        $('markHint').textContent = state.draft.photoHint || '';
+      }
 
       var mistakes = 0;
       card.questions.forEach(function (q) { mistakes += q.steps.length; });
@@ -594,13 +747,27 @@
     var qs = state.draft.questions.filter(function (q) { return (q.text || '').trim(); });
     if (!qs.length) { status('Write at least one question first. The marking has to be against something.', 'err'); return; }
     if (!state.draft.pages || !state.draft.pages.length) { status('Add a photo or a PDF of the answers, or load the sample sheet.', 'err'); return; }
+    /* Two questions with one number are one question on the card, so the other is lost. */
+    /* The key the marker itself uses, so "Q1" and "1" count as the same question: two
+       labels that normalize to one card would still lose the second one. */
+    var seenNum = Object.create(null), dupNum = null;
+    qs.forEach(function (q) {
+      var k = PF.mark && PF.mark.keyOf ? PF.mark.keyOf(q.number) : String(q.number || '').trim().toLowerCase();
+      if (!k) return;
+      if (seenNum[k]) dupNum = String(q.number).trim();
+      seenNum[k] = 1;
+    });
+    if (dupNum) {
+      status('Two questions are numbered ' + dupNum + '. Give each one its own number first, or the second will be dropped when the paper is marked.', 'err');
+      return;
+    }
 
     var key = (state.settings.apiKey || '').trim();
     var btn = this;
     btn.disabled = true;
     var declared = JSON.parse(JSON.stringify(qs));
 
-    function done(card, wasSample, raw, failed, warnings) {
+    function done(card, wasSample, raw, failed, warnings, pageNotes) {
       var paper = {
         id: PF.store.uid('p'),
         at: new Date().toISOString(),
@@ -612,6 +779,7 @@
         card: card,
         sample: !!wasSample,
         warnings: warnings || [],
+        pageNotes: pageNotes || [],
         failedPages: (failed || []).map(function (f) { return f.page; })
       };
       state.papers.unshift(paper);
@@ -629,7 +797,8 @@
         if (!steps) {
           status('Nothing was found on that page. If the photo is blank, too dark or too blurry, take it again with the whole sheet in frame.', 'err');
         } else {
-          status(wasSample ? 'Sample paper marked (pre-marked sheet, no key used).' : 'Marked.', 'ok');
+          status((wasSample ? 'Sample paper marked (pre-marked sheet, no key used).' : 'Marked.') +
+        (state.draft.photoHint ? ' ' + state.draft.photoHint : ''), state.draft.photoHint ? 'err' : 'ok');
         }
       }
     }
@@ -659,7 +828,7 @@
         status(first ? first.message : 'Nothing could be read from that sheet. Try a clearer photo.', 'err');
         return;
       }
-      done(PF.mark.normalize({ questions: out.raw }, declared), false, out.raw, out.failed, out.warnings);
+      done(PF.mark.normalize({ questions: out.raw }, declared), false, out.raw, out.failed, out.warnings, out.pageNotes);
     }).catch(function (err) {
       clearInterval(tick);
       btn.disabled = false;
@@ -719,6 +888,7 @@
         p.card = PF.mark.normalize({ questions: p.raw }, p.questions);
       }
       p.warnings = (p.warnings || []).concat(all.warnings || []);
+      p.pageNotes = (p.pageNotes || []).concat(all.pageNotes || []);
       p.failedPages = all.failed.map(function (f) { return f.page; });
       save(); renderAll();
       status(p.failedPages.length ? 'Still could not mark page ' + p.failedPages.join(', ') + '.' : 'Those pages are marked now.', p.failedPages.length ? 'err' : 'ok');
@@ -861,8 +1031,14 @@
     if (p.warnings && p.warnings.length) {
       var warn = h('div', 'card warncard');
       warn.appendChild(h('h2', null, 'Marked twice, and the two disagreed'));
-      warn.appendChild(h('p', 'hint', 'The sheet was marked again because the first reply did not add up: ' + p.warnings.join(' · ') + '. What is below is the second reply, so read these marks a little more carefully, or press Mark again.'));
+      warn.appendChild(h('p', 'hint', 'The sheet was marked a second time because the first reply did not add up: ' + p.warnings.join(' · ') + '. What is below is the second reply, so read these marks a little more carefully, or press Mark again.'));
       wrap.appendChild(warn);
+    }
+    if (p.pageNotes && p.pageNotes.length) {
+      var left = h('div', 'card warncard');
+      left.appendChild(h('h2', null, 'A page was left out'));
+      left.appendChild(h('p', 'hint', p.pageNotes.join(' ') + ' A page with nothing on it is usually the cover or a page you did not answer, so it does not change the marks. If that page does have answers on it, photograph it again and press Mark.'));
+      wrap.appendChild(left);
     }
     p.card.questions.forEach(function (q) {
       var card = h('div', 'qcard');
@@ -879,7 +1055,15 @@
       if (q.text) card.appendChild(h('p', 'hint small', q.text));
       var list = h('ul', 'steps');
       if (!q.steps.length) {
-        list.appendChild(h('li', 'step', 'No answer for this question was found on the sheet.'));
+        /* Three different things, and only one of them is a failure to read the page. A
+           question the teacher gave full marks is the answer being right, not missing. */
+        var reviewMode = !!(p.card && p.card.mode === 'review');
+        var full = q.marksTotal > 0 && fmt(q.marksAwarded) === fmt(q.marksTotal);
+        var line;
+        if (full) line = 'Full marks: nothing was deducted for this question.';
+        else if (reviewMode) line = 'The teacher took ' + fmt(q.marksTotal - q.marksAwarded) + ' off this question, and what they took it off for could not be read from the page.';
+        else line = 'No answer for this question was found on the sheet.';
+        list.appendChild(h('li', 'step', line));
       }
       q.steps.forEach(function (s) {
         var li = h('li', 'step');
@@ -1420,6 +1604,7 @@
       p.raw = out.raw;
       p.card = PF.mark.normalize({ questions: out.raw }, p.questions);
       p.warnings = out.warnings || [];
+      p.pageNotes = out.pageNotes || [];
       p.failedPages = out.failed.map(function (f) { return f.page; });
       save(); renderAll();
       status('Marked again. Same paper, a second opinion.', 'ok');
@@ -1445,6 +1630,7 @@
       : (state.draft.pageName || 'Photo');
   }
   applyMode();
+  probeMarkedMode();
   renderQuestions();
   renderAll();
   if (state.draft.sample) $('sampleNote').hidden = false;
