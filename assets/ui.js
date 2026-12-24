@@ -404,6 +404,20 @@
      can be tried without a photographed page of your own. It is labelled as made up on screen,
      the same way the other sample is. */
   function loadMarkedSample() {
+    /* This button opens the same mode the switcher opens, so it goes through the same gate:
+       if the reading service is not answering, it says so and stays out of the mode rather
+       than loading a page the app could not read. */
+    if (reviewReady !== true) {
+      status('Checking whether the reading service is live\u2026', 'busy');
+      probeMarkedMode();
+      var wait = setInterval(function () {
+        if (reviewReady === null) return;
+        clearInterval(wait);
+        if (reviewReady === true) { loadMarkedSample(); return; }
+        status('Reading a page your teacher already marked is not switched on yet: the service behind it is not live. Marking with a scheme works now, and the sample is on the Marks tab.', 'err');
+      }, 200);
+      return;
+    }
     state.draft.mode = 'marked';
     state.draft.sample = false;
     state.draft.markedSample = true;
