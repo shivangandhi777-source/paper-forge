@@ -827,13 +827,17 @@
     var t0 = Date.now();
     var tick = setInterval(function () {
       var s = Math.round((Date.now() - t0) / 1000);
-      if (btn.disabled) status((state.draft.pages.length > 1 ? 'Marking page by page' : 'Reading the handwriting and marking it step by step') + '… ' + s + 's', 'busy');
+      /* Past eight seconds, say once why it can be slow: a busy minute at Google can take
+         half a minute, and a wait the student understands is not a wait that looks hung. */
+      var slow = s >= 8 ? ' A busy minute on the free service can take half a minute, so let it finish.' : '';
+      if (btn.disabled) status((state.draft.pages.length > 1 ? 'Marking page by page' : 'Reading the handwriting and marking it step by step') + '… ' + s + 's.' + slow, 'busy');
     }, 1000);
     status((key ? 'Reading the handwriting' : 'Reading the handwriting on the shared free service') + ' and marking it step by step…', 'busy');
 
     var list = state.draft.pages.map(function (url, i) { return { url: url, page: i }; });
     markPages(list, declared, function (n, total) {
-      status('Marking page ' + n + ' of ' + total + '… ' + Math.round((Date.now() - t0) / 1000) + 's', 'busy');
+      var secs = Math.round((Date.now() - t0) / 1000);
+      status('Marking page ' + n + ' of ' + total + '… ' + secs + 's.' + (secs >= 8 ? ' A busy minute on the free service can take half a minute, so let it finish.' : ''), 'busy');
     }).then(function (out) {
       clearInterval(tick);
       if (!out.raw.length) {
