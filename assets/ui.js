@@ -212,10 +212,13 @@
   /* ---------- the sheet ---------- */
   function setPages(list, name) {
     state.draft.pages = list;
+    /* A hint from the photo that is no longer here would be a lie about this one. */
+    state.draft.photoHint = '';
     state.draft.pageName = name || '';
     $('thumb').hidden = false;
     $('drop').hidden = true;
     $('preview').src = list[0];
+    if ($('addPage')) $('addPage').hidden = list.length >= PF.pdf.MAX_PAGES;
     var badge;
     if (list.length > 1) badge = /\.pdf$/i.test(name || '') ? ('PDF · ' + list.length + ' pages') : (list.length + ' photos');
     else badge = name || 'Photo';
@@ -293,36 +296,47 @@
     });
   }
 
+  /* One upload at a time. Two selections that overlap would otherwise both start from
+     the same list of pages, and whichever finished last would drop the other's photos. */
+  var uploads = Promise.resolve();
+
   function takeFiles(files) {
     var list = Array.prototype.slice.call(files || []);
     if (!list.length) return;
     var pdfs = list.filter(function (f) { return /\.pdf$/i.test(f.name) || f.type === 'application/pdf'; });
     if (pdfs.length) {
       if (list.length > 1) status('Reading the first PDF. Photos picked with it were ignored.', 'busy');
-      return takeFile(pdfs[0]);
+      uploads = uploads.then(function () { return takeFile(pdfs[0]); });
+      return uploads;
     }
-    var startFresh = !!state.draft.sample || !(state.draft.pages || []).length;
-    var base = startFresh ? [] : (state.draft.pages || []).slice();
-    var room = Math.max(0, PF.pdf.MAX_PAGES - base.length);
-    var use = list.slice(0, room);
-    if (!use.length) {
-      status('This paper already has ' + base.length + ' pages, which is the most one paper can hold. Remove a page first.', 'err');
-      return;
-    }
-    state.draft.sample = false;
-    $('sampleNote').hidden = true;
-    status('Reading ' + use.length + (use.length === 1 ? ' photo' : ' photos') + '…', 'busy');
-    Promise.all(use.map(function (f) { return shrink(f); })).then(function (urls) {
-      setPages(base.concat(urls), use.length === 1 && !base.length ? (use[0].name || 'Photo') : '');
-      var total = base.length + urls.length;
-      var note = total + (total === 1 ? ' page' : ' pages') + ' ready. It stays in this browser.';
-      if (list.length > room) note += ' Only ' + room + ' more would fit in one paper.';
-      photoHint(urls[0]).then(function (hint) {
-        state.draft.photoHint = hint;
-        save();
-        status(note + (hint ? ' ' + hint : ''), hint ? 'err' : 'ok');
+    uploads = uploads.then(function () {
+      /* Read the pages that are here now, not the ones that were here when the picker opened. */
+      var startFresh = !!state.draft.sample || !(state.draft.pages || []).length;
+      var base = startFresh ? [] : (state.draft.pages || []).slice();
+      var room = Math.max(0, PF.pdf.MAX_PAGES - base.length);
+      var use = list.slice(0, room);
+      if (!use.length) {
+        status('This paper already has ' + base.length + ' pages, which is the most one paper can hold. Remove a page first.', 'err');
+        return;
+      }
+      state.draft.sample = false;
+      $('sampleNote').hidden = true;
+      status('Reading ' + use.length + (use.length === 1 ? ' photo' : ' photos') + '…', 'busy');
+      return Promise.all(use.map(function (f) { return shrink(f); })).then(function (urls) {
+        setPages(base.concat(urls), use.length === 1 && !base.length ? (use[0].name || 'Photo') : '');
+        var total = base.length + urls.length;
+        var note = total + (total === 1 ? ' page' : ' pages') + ' ready. It stays in this browser.';
+        if (list.length > room) note += ' Only ' + room + ' more would fit in one paper.';
+        /* Every page gets looked at: a soft page 3 costs marks as surely as a soft page 1. */
+        return Promise.all(urls.map(function (u) { return photoHint(u); })).then(function (hints) {
+          var hint = hints.filter(function (x) { return !!x; })[0] || '';
+          state.draft.photoHint = hint;
+          save();
+          status(note + (hint ? ' ' + hint : ''), hint ? 'err' : 'ok');
+        });
       });
-    }).catch(function (err) { status(err.message || 'That photo could not be read.', 'err'); });
+    }).catch(function (err) { status((err && err.message) || 'That photo could not be read.', 'err'); });
+    return uploads;
   }
 
   function takeFile(file) {
@@ -353,6 +367,7 @@
   }
 
   $('file').addEventListener('change', function (e) { takeFiles(e.target.files); });
+  if ($('addPage')) $('addPage').addEventListener('click', function () { $('file').click(); });
   var drop = $('drop');
   ['dragenter', 'dragover'].forEach(function (ev) {
     drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.add('over'); });
@@ -704,7 +719,7 @@
     if (!state.draft.pages || !state.draft.pages.length) { status('Add a photo or a PDF of the answers, or load the sample sheet.', 'err'); return; }
     /* Two questions with one number are one question on the card, so the other is lost. */
     var seenNum = {}, dupNum = null;
-    state.draft.questions.forEach(function (q) {
+    qs.forEach(function (q) {
       var k = String(q.number || '').trim().toLowerCase();
       if (!k) return;
       if (seenNum[k]) dupNum = String(q.number).trim();
