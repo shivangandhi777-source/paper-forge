@@ -74,11 +74,11 @@
     return root.PF.extract.parseJson(text);
   }
 
-  /* The shared service holds the key, so a student never needs one. Same retry rule as the
-     marking path: a server-side failure gets one more attempt, a client error does not. */
+  /* The shared service holds the key, so a student never needs one. One attempt, no retry:
+     the service already tries the model three times inside its own deadline, so a retry from
+     here would turn one mark into six calls at the moment the free tier is already straining. */
   function callProxy(payload) {
-    function attempt(n) {
-      return fetch(PROXY + '/api/review', {
+    return fetch(PROXY + '/api/review', {
         method: 'POST',
         headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
         body: JSON.stringify(payload)
@@ -108,13 +108,7 @@
         var e = new Error('offline');
         e.status = 0;
         throw e;
-      }).catch(function (err) {
-        var again = n === 0 && (err.status === 502 || err.status === 503 || err.status === 0);
-        if (!again) throw err;
-        return new Promise(function (r) { setTimeout(r, 1500); }).then(function () { return attempt(1); });
       });
-    }
-    return attempt(0);
   }
 
   function proxyError(err) {
