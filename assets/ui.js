@@ -170,7 +170,9 @@
     $('thumb').hidden = false;
     $('drop').hidden = true;
     $('preview').src = list[0];
-    var badge = list.length > 1 ? ('PDF · ' + list.length + ' pages') : (name || 'Photo');
+    var badge;
+    if (list.length > 1) badge = /\.pdf$/i.test(name || '') ? ('PDF · ' + list.length + ' pages') : (list.length + ' photos');
+    else badge = name || 'Photo';
     $('imgBadge').textContent = badge;
     save(); stages();
   }
@@ -204,6 +206,79 @@
     });
   }
 
+  /* Several photos at once, or one after another, become pages of the same paper: a student
+     photographing three notebook pages should not have to find a PDF converter first. */
+  /* A dim or soft photo still marks, but it can cost marks that were earned. Look at the
+     pixels here, cheaply, and say so instead of letting the card state a wrong number. */
+  function photoHint(dataUrl) {
+    return new Promise(function (resolve) {
+      var img = new Image();
+      img.onload = function () {
+        try {
+          var w = 160, h = Math.max(1, Math.round(img.height * (160 / img.width)));
+          var c = document.createElement('canvas');
+          c.width = w; c.height = h;
+          var ctx = c.getContext('2d');
+          ctx.drawImage(img, 0, 0, w, h);
+          var d = ctx.getImageData(0, 0, w, h).data;
+          var sum = 0, sharp = 0, n = 0;
+          for (var y = 0; y < h - 1; y++) {
+            for (var x = 0; x < w - 1; x++) {
+              var i = (y * w + x) * 4;
+              var l = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+              var i2 = (y * w + x + 1) * 4;
+              var l2 = 0.299 * d[i2] + 0.587 * d[i2 + 1] + 0.114 * d[i2 + 2];
+              sum += l;
+              sharp += Math.abs(l - l2);
+              n++;
+            }
+          }
+          var mean = n ? sum / n : 0;
+          var edge = n ? sharp / n : 0;
+          /* Conservative on purpose: a photo that is merely dull still marks well, and a
+             warning nobody needs is noise. These fire only when it is clearly bad. */
+          if (mean < 100) resolve('This photo is very dark, and a dark photo can lose marks that were earned. A brighter one marks more reliably.');
+          else if (edge < 1.5) resolve('This photo is very soft or out of focus, and a soft photo can lose marks that were earned. Hold the phone still and take it again if you can.');
+          else resolve('');
+        } catch (e) { resolve(''); }
+      };
+      img.onerror = function () { resolve(''); };
+      img.src = dataUrl;
+    });
+  }
+
+  function takeFiles(files) {
+    var list = Array.prototype.slice.call(files || []);
+    if (!list.length) return;
+    var pdfs = list.filter(function (f) { return /\.pdf$/i.test(f.name) || f.type === 'application/pdf'; });
+    if (pdfs.length) {
+      if (list.length > 1) status('Reading the first PDF. Photos picked with it were ignored.', 'busy');
+      return takeFile(pdfs[0]);
+    }
+    var startFresh = !!state.draft.sample || !(state.draft.pages || []).length;
+    var base = startFresh ? [] : (state.draft.pages || []).slice();
+    var room = Math.max(0, PF.pdf.MAX_PAGES - base.length);
+    var use = list.slice(0, room);
+    if (!use.length) {
+      status('This paper already has ' + base.length + ' pages, which is the most one paper can hold. Remove a page first.', 'err');
+      return;
+    }
+    state.draft.sample = false;
+    $('sampleNote').hidden = true;
+    status('Reading ' + use.length + (use.length === 1 ? ' photo' : ' photos') + '…', 'busy');
+    Promise.all(use.map(function (f) { return shrink(f); })).then(function (urls) {
+      setPages(base.concat(urls), use.length === 1 && !base.length ? (use[0].name || 'Photo') : '');
+      var total = base.length + urls.length;
+      var note = total + (total === 1 ? ' page' : ' pages') + ' ready. It stays in this browser.';
+      if (list.length > room) note += ' Only ' + room + ' more would fit in one paper.';
+      photoHint(urls[0]).then(function (hint) {
+        state.draft.photoHint = hint;
+        save();
+        status(note + (hint ? ' ' + hint : ''), hint ? 'err' : 'ok');
+      });
+    }).catch(function (err) { status(err.message || 'That photo could not be read.', 'err'); });
+  }
+
   function takeFile(file) {
     if (!file) return;
     /* A real upload replaces the sample, so the pre-marked shortcut must let go of it. */
@@ -231,7 +306,7 @@
     }).catch(function (err) { status(err.message, 'err'); });
   }
 
-  $('file').addEventListener('change', function (e) { takeFile(e.target.files[0]); });
+  $('file').addEventListener('change', function (e) { takeFiles(e.target.files); });
   var drop = $('drop');
   ['dragenter', 'dragover'].forEach(function (ev) {
     drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.add('over'); });
@@ -581,6 +656,18 @@
     var qs = state.draft.questions.filter(function (q) { return (q.text || '').trim(); });
     if (!qs.length) { status('Write at least one question first. The marking has to be against something.', 'err'); return; }
     if (!state.draft.pages || !state.draft.pages.length) { status('Add a photo or a PDF of the answers, or load the sample sheet.', 'err'); return; }
+    /* Two questions with one number are one question on the card, so the other is lost. */
+    var seenNum = {}, dupNum = null;
+    state.draft.questions.forEach(function (q) {
+      var k = String(q.number || '').trim().toLowerCase();
+      if (!k) return;
+      if (seenNum[k]) dupNum = String(q.number).trim();
+      seenNum[k] = 1;
+    });
+    if (dupNum) {
+      status('Two questions are numbered ' + dupNum + '. Give each one its own number first, or the second will be dropped when the paper is marked.', 'err');
+      return;
+    }
 
     var key = (state.settings.apiKey || '').trim();
     var btn = this;
@@ -616,7 +703,8 @@
         if (!steps) {
           status('Nothing was found on that page. If the photo is blank, too dark or too blurry, take it again with the whole sheet in frame.', 'err');
         } else {
-          status(wasSample ? 'Sample paper marked (pre-marked sheet, no key used).' : 'Marked.', 'ok');
+          status((wasSample ? 'Sample paper marked (pre-marked sheet, no key used).' : 'Marked.') +
+        (state.draft.photoHint ? ' ' + state.draft.photoHint : ''), state.draft.photoHint ? 'err' : 'ok');
         }
       }
     }

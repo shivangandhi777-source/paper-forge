@@ -288,3 +288,12 @@ footer{max-width:900px;margin:0 auto;padding:0 clamp(16px,4vw,48px) 48px;color:v
 .mistake .what b{color:var(--red)}
 .mistake .fix b{color:var(--green)}
 .steptext .fixline{display:block;margin-top:3px;font-size:13px;color:var(--green)}
+
+/* A thumb is not a mouse: the delete control sat at 19x18 next to a text field, and the
+   tabs at 38px. Both are now comfortable to hit. */
+.qdel { min-width: 34px; min-height: 34px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
+.tabs button { min-height: 44px; }
+@media (max-width: 520px) {
+  .qdel { min-width: 40px; min-height: 40px; }
+  .qmarks { min-height: 36px; }
+}
