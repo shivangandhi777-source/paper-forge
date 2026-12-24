@@ -38,12 +38,23 @@
 
   <!-- PAPER -->
   <section id="tab-paper" class="tab">
+    <div class="modes" id="modes" role="tablist" aria-label="How do you want to mark">
+      <button type="button" class="mode on" data-mode="scheme" role="tab" aria-selected="true">
+        <b>I have the marking scheme</b>
+        <span>Type the question and how the marks split, and the page is marked against it.</span>
+      </button>
+      <button type="button" class="mode" data-mode="marked" role="tab" aria-selected="false">
+        <b>My teacher already marked it</b>
+        <span>The paper came back with marks on it. Photograph it and every mistake is explained.</span>
+      </button>
+    </div>
     <div class="card">
       <h2><span class="n">1</span> The sheet</h2>
       <div class="notice" role="note">
         <b>Before you pick a file: what leaves this browser.</b> Nothing until you press <b>Mark the paper</b> or start a practice set. Marking sends the page image, the question text you typed with its marks and its marking scheme, and the subject and chapter if you filled them in; a practice set sends the sub-topic, subject, chapter and marks of the question it writes, and the original question so the new one does not repeat it. Nothing else, to Google's Gemini API. If you import a question paper, that page image is sent the same way. With no key the request goes through the shared service, which holds one key and keeps nothing; with your own key it goes straight from this browser. Your papers, photos and marks otherwise stay in this browser. Paper Forge has no account, no analytics, and no copy of your work anywhere.
       </div>
-      <p class="hint">A photo of the answers you wrote, or a PDF of every page at once for a long paper. Plain paper, no name needed: there is no reason to include the part with your name and roll number on it.</p>
+      <p class="hint" id="hintScheme">A photo of the answers you wrote, or a PDF of every page at once for a long paper. Plain paper, no name needed: there is no reason to include the part with your name and roll number on it.</p>
+      <p class="hint" id="hintMarked" hidden>A photo of the page your teacher marked, with their ticks, minus marks and total on it. One photo per page; a PDF works for a long paper. No name needed.</p>
       <label class="drop" id="drop" for="file">
         <input type="file" id="file" accept="image/*,application/pdf" hidden>
         <span class="dropbig">Drop a photo, or tap to choose</span>
@@ -66,7 +77,7 @@
       </div>
     </div>
 
-    <div class="card">
+    <div class="card" id="schemeCard">
       <h2><span class="n">2</span> The questions and the scheme</h2>
       <p class="hint">Type the question and how the marks are split. This is what the paper is marked against, so the closer it is to the real scheme, the closer the marks.</p>
       <div id="qlist" class="qlist"></div>
@@ -76,6 +87,12 @@
         <input type="file" id="schemeFile" accept="application/pdf" hidden>
       </div>
       <p class="hint small">A PDF of the question paper, with its marking scheme if it has one, fills these in for you. One page, or the first three.</p>
+    </div>
+
+    <div class="card" id="markedNote" hidden>
+      <h2><span class="n">2</span> The teacher's marks</h2>
+      <p class="hint">Nothing to type here. Paper Forge reads the ticks, the minus marks and the total your teacher wrote, and explains each mark you lost: what the mistake is, why it is wrong, and how to do that step correctly.</p>
+      <p class="hint small">Where the teacher only wrote a minus mark, you get that answer and the step behind it, and nothing the teacher did not mark. A page with no teacher's marks on it belongs in the other mode.</p>
     </div>
 
     <div class="card">
@@ -115,7 +132,7 @@
         <div class="scoremeta">
           <div class="barbig"><span id="scoreBar"></span></div>
           <p id="scoreLine" class="hint small"></p>
-          <p class="work"><span id="scoreWork"></span><em>added up here, in the app: the model never returns these numbers</em></p>
+          <p class="work"><span id="scoreWork"></span><em id="scoreWorkNote">added up here, in the app: the model never returns these numbers</em></p>
           <div class="row wrap noprint" style="margin-top:12px">
             <button class="ghost small" id="copySummary">Copy the summary</button>
             <span class="hint small" id="copyNote" hidden>Copied. Paste it into WhatsApp or Classroom.</span>
@@ -125,6 +142,12 @@
             <p class="hint small" id="slipLine"></p>
           </div>
         </div>
+      </div>
+
+      <div class="card" id="reviewCard" hidden>
+        <h2>What went wrong, and how to fix it</h2>
+        <p class="hint small" id="reviewLine"></p>
+        <div id="reviewList"></div>
       </div>
 
       <div class="card warncard" id="partialCard" hidden>
@@ -298,6 +321,7 @@
 <script src="assets/pdf.js"></script>
 <script src="assets/extract.js"></script>
 <script src="assets/sample.js"></script>
+<script src="assets/review.js"></script>
 <script src="assets/ui.js"></script>
 </body>
 </html>

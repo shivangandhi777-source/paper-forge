@@ -8,6 +8,8 @@
   if (!state.draft) state.draft = blankDraft();
   if (!state.draft.pages) state.draft.pages = [];
   if (!state.draft.questions || !state.draft.questions.length) state.draft.questions = [blankQ('Q1')];
+  /* Two ways in: a scheme you type ('scheme'), or a page a teacher already marked ('marked'). */
+  if (state.draft.mode !== 'marked') state.draft.mode = 'scheme';
 
   var activePage = 0;
 
@@ -124,6 +126,34 @@
   });
   Array.prototype.forEach.call(document.querySelectorAll('.tabs button'), function (b) {
     b.addEventListener('click', function () { if (!b.disabled) show(b.dataset.tab); });
+  });
+
+  /* ---------- the two ways in ---------- */
+  function applyMode() {
+    var mode = state.draft.mode === 'marked' ? 'marked' : 'scheme';
+    Array.prototype.forEach.call(document.querySelectorAll('#modes .mode'), function (b) {
+      var on = b.dataset.mode === mode;
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-selected', on ? 'true' : 'false');
+    });
+    $('schemeCard').hidden = mode === 'marked';
+    $('markedNote').hidden = mode !== 'marked';
+    $('hintScheme').hidden = mode === 'marked';
+    $('hintMarked').hidden = mode !== 'marked';
+    $('markBtn').textContent = mode === 'marked' ? 'Read the teacher\u2019s marks' : 'Mark the paper';
+  }
+  Array.prototype.forEach.call(document.querySelectorAll('#modes .mode'), function (b) {
+    b.addEventListener('click', function () {
+      state.draft.mode = b.dataset.mode === 'marked' ? 'marked' : 'scheme';
+      save(); applyMode();
+      if (state.draft.mode === 'marked') {
+        status(state.draft.sample
+          ? 'The sample sheet has no teacher\u2019s marks on it, so it only works in the other mode. Add a photo of a marked page for this one.'
+          : 'Photograph the page your teacher marked, then press "Read the teacher\u2019s marks".', state.draft.sample ? 'err' : 'ok');
+      } else {
+        status('Type the question and how the marks split, then press "Mark the paper".', 'ok');
+      }
+    });
   });
 
   function stages() {
@@ -437,7 +467,117 @@
     return chain.then(function () { return { raw: raw, failed: failed, warnings: warnings }; });
   }
 
+  /* ---------- the second way in: a page a teacher already marked ---------- */
+  /* No scheme is typed in this mode, so a page is read on its own: the teacher's ticks,
+     minus marks and total are what the explanation is built from. */
+  function reviewPages(list, onProgress) {
+    var raw = [], failed = [], warnings = [], notes = [];
+    var chain = Promise.resolve();
+    list.forEach(function (item, i) {
+      chain = chain.then(function () {
+        onProgress(i + 1, list.length);
+        return new Promise(function (res) { setTimeout(res, i === 0 ? 0 : 400); }).then(function () {
+          return asDataUrl(item.url).then(function (dataUrl) {
+            return PF.review.run({
+              imageDataUrl: dataUrl,
+              apiKey: state.settings.apiKey,
+              model: state.settings.model,
+              subject: state.draft.subject,
+              chapter: state.draft.chapter,
+              pageNote: list.length > 1
+                ? 'This image is page ' + (item.page + 1) + ' of ' + list.length + ' of the same marked answer sheet. Return only the questions whose answers are on this page.'
+                : ''
+            }).then(function (card) {
+              if (card.notes) notes.push(card.notes);
+              if (card.warnings && card.warnings.length) {
+                warnings.push((list.length > 1 ? 'Page ' + (item.page + 1) + ': ' : '') + card.warnings.join('; '));
+              }
+              var read = (card.questions || []).filter(function (q) { return (q.steps || []).length || q.marksAwarded > 0; });
+              if (!read.length) {
+                if (list.length > 1) {
+                  warnings.push('Page ' + (item.page + 1) + ' has no teacher\u2019s marks on it, so it was left out.');
+                  return;
+                }
+                failed.push({
+                  page: item.page,
+                  message: card.notes
+                    ? card.notes
+                    : 'no teacher\u2019s marks were found on this page. Photograph the marked page again, flat and in good light.'
+                });
+                return;
+              }
+              mergeInto(raw, read, item.page);
+            });
+          });
+        }).catch(function (err) { failed.push({ page: item.page, message: err.message }); });
+      });
+    });
+    return chain.then(function () { return { raw: raw, failed: failed, warnings: warnings, notes: notes }; });
+  }
+
+  function reviewPaper(btn) {
+    if (!state.draft.pages || !state.draft.pages.length) {
+      status('Add a photo of the page your teacher marked first.', 'err');
+      return;
+    }
+    var key = (state.settings.apiKey || '').trim();
+    var t0 = Date.now();
+    btn.disabled = true;
+    var tick = setInterval(function () {
+      if (btn.disabled) status('Reading the teacher\u2019s marks\u2026 ' + Math.round((Date.now() - t0) / 1000) + 's', 'busy');
+    }, 1000);
+    status((key ? 'Reading the teacher\u2019s marks' : 'Reading the teacher\u2019s marks on the shared free service') + '\u2026', 'busy');
+
+    var list = state.draft.pages.map(function (url, i) { return { url: url, page: i }; });
+    reviewPages(list, function (n, total) {
+      status('Reading page ' + n + ' of ' + total + '\u2026 ' + Math.round((Date.now() - t0) / 1000) + 's', 'busy');
+    }).then(function (out) {
+      clearInterval(tick);
+      btn.disabled = false;
+      if (!out.raw.length) {
+        var first = out.failed[0];
+        status(first ? first.message : 'No teacher\u2019s marks were read on that page. If the page has marks on it, try a brighter, flatter photo.', 'err');
+        return;
+      }
+      var card = PF.review.normalize({ questions: out.raw, notes: out.notes.filter(Boolean).join(' ') });
+      var paper = {
+        id: PF.store.uid('p'),
+        at: new Date().toISOString(),
+        subject: state.draft.subject || '',
+        chapter: state.draft.chapter || '',
+        pages: state.draft.pages.slice(),
+        questions: [],
+        raw: out.raw,
+        card: card,
+        mode: 'review',
+        sample: false,
+        warnings: [],
+        failedPages: out.failed.map(function (f) { return f.page; })
+      };
+      state.papers.unshift(paper);
+      state.activeId = paper.id;
+      activePage = 0;
+      save();
+      renderAll();
+      show('marks');
+
+      var mistakes = 0;
+      card.questions.forEach(function (q) { mistakes += q.steps.length; });
+      var lost = card.summary.lost || 0;
+      if (out.failed.length) {
+        status('Page ' + out.failed.map(function (f) { return f.page + 1; }).join(', ') + ' could not be read (' + out.failed[0].message + ').', 'err');
+      } else {
+        status('Read the teacher\u2019s marks: ' + fmt(lost) + (lost === 1 ? ' mark' : ' marks') + ' lost, explained in ' + mistakes + (mistakes === 1 ? ' mistake' : ' mistakes') + '.', 'ok');
+      }
+    }).catch(function (err) {
+      clearInterval(tick);
+      btn.disabled = false;
+      status(err.message || 'Reading the marks failed.', 'err');
+    });
+  }
+
   $('markBtn').addEventListener('click', function () {
+    if (state.draft.mode === 'marked') { reviewPaper(this); return; }
     var qs = state.draft.questions.filter(function (q) { return (q.text || '').trim(); });
     if (!qs.length) { status('Write at least one question first. The marking has to be against something.', 'err'); return; }
     if (!state.draft.pages || !state.draft.pages.length) { status('Add a photo or a PDF of the answers, or load the sample sheet.', 'err'); return; }
@@ -514,10 +654,36 @@
     });
   });
 
+  /* The same retry, for a page that was read for the teacher's marks rather than marked. */
+  function retryFailedReview(p) {
+    var list = p.failedPages.map(function (i) { return { url: pagesOf(p)[i], page: i }; });
+    status('Reading ' + list.length + (list.length === 1 ? ' page' : ' pages') + ' again\u2026', 'busy');
+    var chain = Promise.resolve(), merged = [], failedNow = [];
+    list.forEach(function (item, i) {
+      chain = chain.then(function () {
+        status('Reading page ' + (i + 1) + ' of ' + list.length + ' again\u2026', 'busy');
+        return reviewPages([item], function () {}).then(function (out) {
+          mergeInto(merged, out.raw, item.page);
+          failedNow = failedNow.concat(out.failed);
+        });
+      });
+    });
+    chain.then(function () {
+      if (merged.length) {
+        p.raw = mergeInto(p.raw || [], merged, 0);
+        p.card = PF.review.normalize({ questions: p.raw, notes: p.card.notes || '' });
+      }
+      p.failedPages = failedNow.map(function (f) { return f.page; });
+      save(); renderAll();
+      status(p.failedPages.length ? 'Still could not read page ' + p.failedPages.join(', ') + '.' : 'Those pages are read now.', p.failedPages.length ? 'err' : 'ok');
+    });
+  }
+
   /* retry the pages that failed, and merge them into the same paper */
   function retryFailed() {
     var p = activePaper();
     if (!p || !p.failedPages || !p.failedPages.length) return;
+    if (p.card && p.card.mode === 'review') { retryFailedReview(p); return; }
     /* Retry through the same path the marking used: the shared service when there is no key. */
     var list = p.failedPages.map(function (i) { return { url: pagesOf(p)[i], page: i }; });
     status('Retrying ' + list.length + (list.length === 1 ? ' page' : ' pages') + '…', 'busy');
@@ -560,6 +726,7 @@
     renderPageNav();
     renderQuestionsMarks();
     renderConcepts();
+    renderReview();
     renderPatch();
     drawSheet();
   }
@@ -567,6 +734,8 @@
   function renderScore() {
     var p = activePaper();
     var s = p.card.summary;
+    if (p.card.mode === 'review') { renderReviewScore(p, s); return; }
+    $('scoreWorkNote').textContent = 'added up here, in the app: the model never returns these numbers';
     $('scoreAwarded').textContent = fmt(s.awarded);
     $('scoreTotal').textContent = fmt(s.total);
     $('scoreBar').style.width = Math.max(2, s.percent) + '%';
@@ -604,6 +773,39 @@
     if (p.failedPages && p.failedPages.length) {
       retry.hidden = false;
       retry.textContent = 'Retry ' + p.failedPages.length + (p.failedPages.length === 1 ? ' page' : ' pages') + ' that could not be marked';
+    } else {
+      retry.hidden = true;
+    }
+  }
+
+  /* A paper a teacher marked is scored from the teacher's own numbers, which are not the
+     app's to add up or to improve. */
+  function renderReviewScore(p, s) {
+    var known = p.card.questions.filter(function (q) { return q.marksTotal > 0; });
+    $('scoreAwarded').textContent = fmt(s.awarded);
+    $('scoreTotal').textContent = fmt(s.total);
+    $('scoreBar').style.width = (s.total > 0 ? Math.max(2, s.percent) : 0) + '%';
+    var bits = [];
+    bits.push(s.total > 0 ? s.percent + '%' : 'the marks were not written on the page');
+    bits.push('read from the teacher\u2019s marks');
+    if (p.subject) bits.push(p.subject);
+    if (p.chapter) bits.push(p.chapter);
+    if (p.card.unknownTotals) bits.push(p.card.unknownTotals + (p.card.unknownTotals === 1 ? ' question' : ' questions') + ' with no total written, not counted');
+    if (pagesOf(p).length > 1) bits.push(pagesOf(p).length + ' pages');
+    if (p.failedPages && p.failedPages.length && !p.partialAccepted) bits.push('partial: ' + (pagesOf(p).length - p.failedPages.length) + ' of ' + pagesOf(p).length + ' pages read');
+    $('scoreLine').textContent = bits.join(' \u00b7 ');
+    $('scoreWork').textContent = known.length
+      ? known.map(function (q) { return fmt(q.marksAwarded) + '/' + fmt(q.marksTotal); }).join(' + ') + ' = ' + fmt(s.awarded) + ' of ' + fmt(s.total) + '. '
+      : '';
+    $('scoreWorkNote').textContent = 'the teacher\u2019s own numbers, read off the page: nothing here is added up or invented by the app';
+    renderSlipBar(s);
+    var handNote = $('sampleHandNote');
+    if (handNote) handNote.hidden = true;
+    renderPartial(p);
+    var retry = $('retryBtn');
+    if (p.failedPages && p.failedPages.length) {
+      retry.hidden = false;
+      retry.textContent = 'Retry ' + p.failedPages.length + (p.failedPages.length === 1 ? ' page' : ' pages') + ' that could not be read';
     } else {
       retry.hidden = true;
     }
@@ -672,7 +874,15 @@
         var body = h('div', 'steptext');
         body.appendChild(document.createTextNode(s.text || s.label));
         body.appendChild(h('span', 'concept', s.concept + (s.note ? ' · ' + s.note : '')));
+        if (s.fix) body.appendChild(h('span', 'fixline', 'How to do it: ' + s.fix));
         li.appendChild(body);
+
+        if (p.card.mode === 'review') {
+          /* The teacher's marks are the teacher's: there is no number here for a student to edit. */
+          li.appendChild(h('span', 'stepmarks', s.marksTotal > 0 ? ('\u2212' + fmt(s.marksTotal)) : ''));
+          list.appendChild(li);
+          return;
+        }
 
         var marks = h('span', 'stepmarks');
         var input = h('input');
@@ -812,6 +1022,63 @@
     });
   }
 
+  /* ---------- what the teacher marked, explained ---------- */
+  /* The list a student actually reads: per mistake, what it is, why it is wrong and how to do
+     that step. Only the deductions the teacher marked appear here. */
+  function renderReview() {
+    var box = $('reviewCard');
+    var p = activePaper();
+    var card = p && p.card;
+    if (!card || card.mode !== 'review') { box.hidden = true; return; }
+    box.hidden = false;
+    var list = $('reviewList');
+    list.innerHTML = '';
+    var shown = 0, lost = 0;
+
+    card.questions.forEach(function (q) {
+      var rows = q.steps.filter(function (s) { return s.verdict !== 'correct' && s.marksTotal > 0; });
+      if (!rows.length) return;
+      var block = h('div', 'mistakeq');
+      var head = h('h3');
+      head.appendChild(document.createTextNode(q.number));
+      var qlost = 0;
+      rows.forEach(function (s) { qlost += (s.marksTotal - s.marksAwarded); });
+      head.appendChild(h('span', 'qlost', '\u2212' + fmt(qlost) + (q.marksTotal > 0 ? ' of ' + fmt(q.marksTotal) : '')));
+      block.appendChild(head);
+      if (q.text) block.appendChild(h('p', 'hint small', q.text));
+
+      rows.forEach(function (s) {
+        shown++;
+        lost += (s.marksTotal - s.marksAwarded);
+        var row = h('div', 'mistake');
+        var what = h('p', 'what');
+        what.appendChild(h('b', null, 'What went wrong'));
+        what.appendChild(h('span', null, s.text || s.label || 'This step'));
+        row.appendChild(what);
+        var why = h('p', 'why');
+        why.appendChild(h('b', null, 'Why it is wrong'));
+        why.appendChild(h('span', null, s.note || 'The teacher did not write why. Ask which step cost the mark.'));
+        row.appendChild(why);
+        var fix = h('p', 'fix');
+        fix.appendChild(h('b', null, 'How to do it'));
+        fix.appendChild(h('span', null, s.fix || 'Ask your teacher for the correct step here.'));
+        row.appendChild(fix);
+        row.appendChild(h('p', 'hint small', s.concept + ' \u00b7 ' + (s.kind === 'slip' ? 'a slip, a habit to fix' : 'a gap, relearn it') + ' \u00b7 \u2212' + fmt(s.marksTotal)));
+        block.appendChild(row);
+      });
+      list.appendChild(block);
+    });
+
+    if (!shown) {
+      list.appendChild(h('p', 'hint', 'The teacher took nothing off the answers that could be read, so there is nothing to explain.'));
+      $('reviewLine').textContent = '';
+      return;
+    }
+    var bits = [shown + (shown === 1 ? ' mistake' : ' mistakes') + ' explained', fmt(lost) + (lost === 1 ? ' mark' : ' marks') + ' lost'];
+    if (card.unknownTotals) bits.push(card.unknownTotals + (card.unknownTotals === 1 ? ' question' : ' questions') + ' with no total written on the page');
+    $('reviewLine').textContent = bits.join(' \u00b7 ') + '. Nothing the teacher did not mark is in this list.';
+  }
+
   /* ---------- the red pen ---------- */
   function drawSheet() {
     var p = activePaper();
@@ -947,7 +1214,7 @@
       lines.push('');
       lines.push('### ' + title);
       rows.forEach(function (r) {
-        lines.push('- **' + r.q.number + ' ' + r.s.label + '** (' + r.s.marksAwarded + '/' + r.s.marksTotal + ', ' + r.s.concept + '): ' + (r.s.note || r.s.text || ''));
+        lines.push('- **' + r.q.number + ' ' + r.s.label + '** (' + r.s.marksAwarded + '/' + r.s.marksTotal + ', ' + r.s.concept + '): ' + (r.s.note || r.s.text || '') + (r.s.fix ? ' How to do it: ' + r.s.fix : ''));
       });
     }
     group('Slips — habits to fix', 'slip');
@@ -1098,6 +1365,29 @@
   $('remarkBtn').addEventListener('click', function () {
     var p = activePaper();
     if (!p) return;
+    if (p.card && p.card.mode === 'review') {
+      var btn2 = this;
+      var pages2 = pagesOf(p);
+      var list2 = pages2.map(function (url, i) { return { url: url, page: i }; });
+      btn2.disabled = true;
+      status('Reading the page again\u2026', 'busy');
+      reviewPages(list2, function (n, total) { status('Reading page ' + n + ' of ' + total + ' again\u2026', 'busy'); }).then(function (out) {
+        btn2.disabled = false;
+        if (!out.raw.length) {
+          status(out.failed.length && out.failed[0].message ? out.failed[0].message : 'Nothing could be read this time. The marks are unchanged.', 'err');
+          return;
+        }
+        p.raw = out.raw;
+        p.card = PF.review.normalize({ questions: out.raw, notes: out.notes.filter(Boolean).join(' ') });
+        p.failedPages = out.failed.map(function (f) { return f.page; });
+        save(); renderAll();
+        status('Read again. Same page, a second look at the teacher\u2019s marks.', 'ok');
+      }).catch(function (err) {
+        btn2.disabled = false;
+        status(err.message || 'Reading the page again failed.', 'err');
+      });
+      return;
+    }
     var pages = pagesOf(p);
     var list = pages.map(function (url, i) { return { url: url, page: i }; });
     var btn = this;
@@ -1141,6 +1431,7 @@
       ? ('PDF · ' + state.draft.pages.length + ' pages')
       : (state.draft.pageName || 'Photo');
   }
+  applyMode();
   renderQuestions();
   renderAll();
   if (state.draft.sample) $('sampleNote').hidden = false;
