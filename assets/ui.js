@@ -220,7 +220,8 @@
     $('preview').src = list[0];
     if ($('addPage')) $('addPage').hidden = list.length >= PF.pdf.MAX_PAGES;
     var badge;
-    if (list.length > 1) badge = /\.pdf$/i.test(name || '') ? ('PDF · ' + list.length + ' pages') : (list.length + ' photos');
+    var isPdf = state.draft.pagePdf || /\.pdf$/i.test(name || '');
+    if (list.length > 1) badge = isPdf ? ('PDF · ' + list.length + ' pages') : (list.length + ' photos');
     else badge = name || 'Photo';
     $('imgBadge').textContent = badge;
     save(); stages();
@@ -323,6 +324,7 @@
       $('sampleNote').hidden = true;
       status('Reading ' + use.length + (use.length === 1 ? ' photo' : ' photos') + '…', 'busy');
       return Promise.all(use.map(function (f) { return shrink(f); })).then(function (urls) {
+        state.draft.pagePdf = false;
         setPages(base.concat(urls), use.length === 1 && !base.length ? (use[0].name || 'Photo') : '');
         var total = base.length + urls.length;
         var note = total + (total === 1 ? ' page' : ' pages') + ' ready. It stays in this browser.';
@@ -350,6 +352,7 @@
       PF.pdf.pages(file, function (n, total) {
         status('Reading the PDF: page ' + n + ' of ' + total + '…', 'busy');
       }).then(function (out) {
+        state.draft.pagePdf = true;
         setPages(out.pages, file.name);
         var note = out.pages.length + (out.pages.length === 1 ? ' page' : ' pages') + ' ready. It stays in this browser.';
         if (out.truncated) note += ' The first ' + PF.pdf.MAX_PAGES + ' of ' + out.total + ' pages were kept, so one paper cannot run away with the free tier.';
@@ -361,6 +364,7 @@
     }
     status('Reading the photo…', 'busy');
     shrink(file).then(function (dataUrl) {
+      state.draft.pagePdf = false;
       setPages([dataUrl], file.name || 'Photo');
       status('Photo ready. It stays in this browser.', 'ok');
     }).catch(function (err) { status(err.message, 'err'); });
@@ -376,8 +380,7 @@
     drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.remove('over'); });
   });
   drop.addEventListener('drop', function (e) {
-    var f = e.dataTransfer.files && e.dataTransfer.files[0];
-    takeFile(f);
+    if (e.dataTransfer.files && e.dataTransfer.files.length) takeFiles(e.dataTransfer.files);
   });
 
   function loadSample() {
@@ -696,6 +699,12 @@
       save();
       renderAll();
       show('marks');
+      /* Marking lands on the Marks tab, so the photo warning has to be there too, not
+         only in the status line on the Paper tab. */
+      if ($('markHint')) {
+        $('markHint').hidden = !state.draft.photoHint;
+        $('markHint').textContent = state.draft.photoHint || '';
+      }
 
       var mistakes = 0;
       card.questions.forEach(function (q) { mistakes += q.steps.length; });
@@ -718,9 +727,11 @@
     if (!qs.length) { status('Write at least one question first. The marking has to be against something.', 'err'); return; }
     if (!state.draft.pages || !state.draft.pages.length) { status('Add a photo or a PDF of the answers, or load the sample sheet.', 'err'); return; }
     /* Two questions with one number are one question on the card, so the other is lost. */
-    var seenNum = {}, dupNum = null;
+    /* The key the marker itself uses, so "Q1" and "1" count as the same question: two
+       labels that normalize to one card would still lose the second one. */
+    var seenNum = Object.create(null), dupNum = null;
     qs.forEach(function (q) {
-      var k = String(q.number || '').trim().toLowerCase();
+      var k = PF.mark && PF.mark.keyOf ? PF.mark.keyOf(q.number) : String(q.number || '').trim().toLowerCase();
       if (!k) return;
       if (seenNum[k]) dupNum = String(q.number).trim();
       seenNum[k] = 1;
