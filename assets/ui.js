@@ -125,10 +125,52 @@
     if (b) show(b.dataset.goto);
   });
   Array.prototype.forEach.call(document.querySelectorAll('.tabs button'), function (b) {
-    b.addEventListener('click', function () { if (!b.disabled) show(b.dataset.tab); });
+    b.addEventListener('click', function () {
+      if (!b.disabled) show(b.dataset.tab);
+      if (b.dataset.tab === 'paper' && reviewReady !== true) probeMarkedMode();
+    });
   });
 
   /* ---------- the two ways in ---------- */
+  /* The teacher-marked mode needs a route on the reading service (assets/review.js,
+     PROXY + '/api/review'). That route is not deployed yet, and a button that fails
+     when it is tapped is worse than an honest gap: so the option checks the service
+     itself and stays plainly switched off until it answers. When the route is live
+     this opens on its own, with no change to review.js. */
+  var REVIEW_PROBE = 'https://paper-forge-proxy.vercel.app/api/review';
+  var reviewReady = null;   /* null = not asked yet, true = answers, false = not switched on */
+
+  function markedButton() { return document.querySelector('#modes .mode[data-mode="marked"]'); }
+
+  function gateMarkedMode() {
+    var btn = markedButton();
+    if (!btn) return;
+    var on = reviewReady === true;
+    var tag = btn.querySelector('.soon');
+    if (tag) tag.hidden = on;
+    btn.classList.toggle('soon-off', !on);
+    btn.setAttribute('aria-disabled', on ? 'false' : 'true');
+    btn.title = on ? '' : 'This mode is not switched on yet: the reading service it needs is not live.';
+    if (!on && state.draft.mode === 'marked') {
+      state.draft.mode = 'scheme';
+      save();
+      applyMode();
+    }
+  }
+
+  function probeMarkedMode() {
+    if (reviewReady === true) return;
+    var ctrl = root.AbortController ? new root.AbortController() : null;
+    var timer = setTimeout(function () { if (ctrl) ctrl.abort(); }, 5000);
+    var done = function (ok) { clearTimeout(timer); reviewReady = ok; gateMarkedMode(); };
+    /* A POST with no image: a live route answers with its own 400 (route exists, nothing
+       sent); a route that is not deployed answers 404, which carries no CORS header and
+       so arrives here as a failed fetch. Either failure means not switched on. */
+    fetch(REVIEW_PROBE, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}', signal: ctrl ? ctrl.signal : undefined })
+      .then(function (r) { done(r.status !== 404); })
+      .catch(function () { done(false); });
+  }
+
   function applyMode() {
     var mode = state.draft.mode === 'marked' ? 'marked' : 'scheme';
     Array.prototype.forEach.call(document.querySelectorAll('#modes .mode'), function (b) {
@@ -144,6 +186,10 @@
   }
   Array.prototype.forEach.call(document.querySelectorAll('#modes .mode'), function (b) {
     b.addEventListener('click', function () {
+      if (b.dataset.mode === 'marked' && reviewReady !== true) {
+        status('Reading a page your teacher already marked is not switched on yet: the service behind it is not live. Marking with a scheme works now, and the sample is on the Marks tab.', 'err');
+        return;
+      }
       state.draft.mode = b.dataset.mode === 'marked' ? 'marked' : 'scheme';
       save(); applyMode();
       if (state.draft.mode === 'marked') {
@@ -1520,6 +1566,7 @@
       : (state.draft.pageName || 'Photo');
   }
   applyMode();
+  probeMarkedMode();
   renderQuestions();
   renderAll();
   if (state.draft.sample) $('sampleNote').hidden = false;
