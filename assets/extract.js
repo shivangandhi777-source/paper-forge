@@ -139,10 +139,11 @@
   function callProxy(op, payload) {
     /* text/plain keeps this a CORS "simple request": no preflight, which some
        hosts answer with their own 404 before the function ever sees it. */
-    /* The service already retries upstream failures. A second pass from here covers the
-       case where the whole function hit its ceiling, which a student should never see as
-       a dead end on the first press. Only server-side failures are retried. */
-    function attempt(n) {
+    /* One call from here. The service already retries upstream inside its own deadline,
+       up to three attempts with a fallback model, so a second layer here would turn one
+       mark into six upstream calls exactly when the quota is under strain. If this call
+       fails, the student gets the plain reason and the retry button, and the sample works. */
+    function attempt() {
       return fetch(PROXY + op, {
         method: 'POST',
         headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
@@ -178,19 +179,19 @@
         var e = new Error('offline');
         e.status = 0;
         throw e;
-      }).catch(function (err) {
-        /* One attempt can now take 46 seconds, so a 504 is not retried behind the student's
-           back: the service has already waited, and it says what to do. */
-        var again = n === 0 && (err.status === 502 || err.status === 503 || err.status === 0);
-        if (!again) throw err;
-        return new Promise(function (r) { setTimeout(r, 1500); }).then(function () { return attempt(1); });
       });
     }
-    return attempt(0);
+    return attempt();
   }
 
   function proxyError(err) {
     if (err && err.status === 429) {
+      /* Say which limit it was and how long it lasts. "Busy right now" leaves a student
+         guessing whether to press again in a minute or come back tomorrow. */
+      var s = err.scope;
+      if (s === 'hour') return 'This browser has marked all the pages one person can mark in an hour on the free service. It frees up as the hour rolls on, so wait a few minutes and press mark again. The sample sheet marks itself in the meantime.';
+      if (s === 'day') return 'This browser has marked all the pages one person can mark in a day on the free service. It resets after midnight, so press mark again tomorrow, or add your own free key in settings. The sample sheet works in the meantime.';
+      if (s === 'global') return 'The free service has marked all the pages it can for everyone today. It resets after midnight, so press mark again tomorrow, or add your own free key in settings. The sample sheet works in the meantime.';
       return (err.message && err.message.length > 40)
         ? err.message
         : 'The free marking service is busy right now. Press "Load the sample sheet" to see the whole flow in one click, or add your own free key in settings.';
@@ -200,8 +201,9 @@
     if (err && err.status === 0) return 'Could not reach the marking service. Check the connection, press "Load the sample sheet" to see the app working, or add your own key in settings.';
     /* The service writes its own advice for a timeout or a refusal, and it is better than
        anything written here: pass it through when it is a real sentence. */
-    if (err && (err.status === 502 || err.status === 504) && err.message && err.message.length > 30) return err.message;
-    return 'The marking service could not answer. The sample paper still works, and your own key always works.';
+    if (err && (err.status === 502 || err.status === 503 || err.status === 504) && err.message && err.message.length > 30) return err.message;
+    /* Say what it usually is and what to do, rather than only that it failed. */
+    return 'The marking service could not answer this time, which is usually a busy minute on the free service. Press mark again in a moment, or load the sample sheet to see the whole flow, or add your own free key in settings.';
   }
 
   function callApi(url, body, ctrl) {
