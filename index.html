@@ -46,6 +46,7 @@
       <button type="button" class="mode" data-mode="marked" role="tab" aria-selected="false">
         <b>My teacher already marked it</b>
         <span>The paper came back with marks on it. Photograph it and every mistake is explained.</span>
+        <span class="soon" hidden>Not switched on yet</span>
       </button>
     </div>
     <div class="card">
@@ -56,7 +57,7 @@
       <p class="hint" id="hintScheme">A photo of the answers you wrote, or a PDF of every page at once for a long paper. Plain paper, no name needed: there is no reason to include the part with your name and roll number on it.</p>
       <p class="hint" id="hintMarked" hidden>A photo of the page your teacher marked, with their ticks, minus marks and total on it. One photo per page; a PDF works for a long paper. No name needed.</p>
       <label class="drop" id="drop" for="file">
-        <input type="file" id="file" accept="image/*,application/pdf" hidden>
+        <input type="file" id="file" accept="image/*,application/pdf" multiple hidden>
         <span class="dropbig">Drop a photo, or tap to choose</span>
         <span class="dropsmall">A phone photo, or a scanned PDF of the whole paper</span>
       </label>
@@ -65,6 +66,7 @@
         <div class="thumbside">
           <span class="badge" id="imgBadge"></span>
           <button class="ghost small" id="clearImg">Remove</button>
+          <button class="ghost small" id="addPage">Add a page</button>
         </div>
       </div>
       <div class="row wrap">
@@ -129,6 +131,7 @@
       <button class="primary" data-goto="paper">Go to the paper</button>
     </div>
     <div id="marksBody" hidden>
+      <p class="hint" id="markHint" hidden></p>
       <div class="scorecard">
         <div class="score">
           <span class="big" id="scoreAwarded">0</span><span class="of">/ <span id="scoreTotal">0</span></span>
