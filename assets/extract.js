@@ -37,6 +37,7 @@
       '',
       'Rules:',
       '- Read the handwriting. If a word is genuinely illegible, say so in that step\'s note rather than guessing a different number.',
+      '- The box is the answer and nothing else. Start it below the question line and end it before the next question begins: never let a box cover the question text or another answer. If the student crossed out working, leave the crossed-out part outside the box unless the answer they kept runs through it.',
       '- Mark only what is visible in this image. If a question\'s answer is not in this image at all, leave that question out of your reply entirely: do not guess a box for it and do not score it. If part of an answer is visible but cut off, mark what is there and say so in the note.',
       '- Never invent steps that are not in the scheme. Every step you return must be one of the scheme\'s steps.',
       '- Judge only what the scheme asks for. If a step asks for a statement or a definition, a correct statement earns the mark; do not withhold it because the student also left out a further idea the scheme did not ask for.',
@@ -129,15 +130,9 @@
        and normalize() puts it back at zero. Asking again for it costs a call and produces a
        disagreement that is not one. */
 
-    qs.forEach(function (q) {
-      var d = declaredByKey[root.PF.mark.keyOf(q.number)];
-      if (!d || !Array.isArray(q.steps) || !q.steps.length) return;
-      var sum = q.steps.reduce(function (a, st) { return a + (Number(st.marksTotal) || 0); }, 0);
-      var worth = Number(d.marks) || 0;
-      if (worth > 0 && Math.abs(sum - worth) > 0.001) {
-        problems.push('question ' + q.number + ' splits into ' + sum + ' marks but is worth ' + worth);
-      }
-    });
+    /* A split that does not add up is not a reason to spend another call: fitTotals() in
+       mark.js rescales it to the marks the student typed, deterministically, and says so on
+       the card. Retrying here only doubled the wait and the quota for every page. */
     return problems;
   }
 
