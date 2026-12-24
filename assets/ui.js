@@ -139,6 +139,8 @@
      this opens on its own, with no change to review.js. */
   var REVIEW_PROBE = 'https://paper-forge-proxy.vercel.app/api/review';
   var reviewReady = null;   /* null = not asked yet, true = answers, false = not switched on */
+  var probing = null;       /* the check in flight, so a tap storm shares one call */
+  var lastProbeAt = 0;      /* a slow answer must not lock the mode out for the whole page */
 
   function markedButton() { return document.querySelector('#modes .mode[data-mode="marked"]'); }
 
@@ -158,17 +160,41 @@
     }
   }
 
-  function probeMarkedMode() {
-    if (reviewReady === true) return;
+  /* One POST with no image. A live route answers with its own 400 (the route exists,
+     nothing was sent); a route that is not deployed answers 404, which carries no CORS
+     header and so arrives here as a failed fetch. */
+  function askReviewService(timeoutMs) {
     var ctrl = root.AbortController ? new root.AbortController() : null;
-    var timer = setTimeout(function () { if (ctrl) ctrl.abort(); }, 5000);
-    var done = function (ok) { clearTimeout(timer); reviewReady = ok; gateMarkedMode(); };
-    /* A POST with no image: a live route answers with its own 400 (route exists, nothing
-       sent); a route that is not deployed answers 404, which carries no CORS header and
-       so arrives here as a failed fetch. Either failure means not switched on. */
-    fetch(REVIEW_PROBE, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}', signal: ctrl ? ctrl.signal : undefined })
-      .then(function (r) { done(r.status !== 404); })
-      .catch(function () { done(false); });
+    var timer = setTimeout(function () { if (ctrl) ctrl.abort(); }, timeoutMs);
+    return fetch(REVIEW_PROBE, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}', signal: ctrl ? ctrl.signal : undefined })
+      .then(function (r) { clearTimeout(timer); return r.status !== 404; })
+      .catch(function () { clearTimeout(timer); return false; });
+  }
+
+  /* Resolves true when the service answers. A timeout gets a second, longer try, because
+     one slow answer on a phone is not the same as a service that is not there. Concurrent
+     calls share the one check, and a repeat within four seconds reuses the answer, so a
+     tap storm cannot fire a burst. */
+  function probeMarkedMode() {
+    if (reviewReady === true) return Promise.resolve(true);
+    if (probing) return probing;
+    if (lastProbeAt && Date.now() - lastProbeAt < 4000) return Promise.resolve(reviewReady === true);
+    lastProbeAt = Date.now();
+    probing = askReviewService(5000).then(function (ok) {
+      if (ok) return true;
+      return new Promise(function (r) { setTimeout(r, 1200); }).then(function () { return askReviewService(10000); });
+    }).then(function (ok) {
+      reviewReady = ok;
+      probing = null;
+      gateMarkedMode();
+      return ok;
+    }, function () {
+      reviewReady = false;
+      probing = null;
+      gateMarkedMode();
+      return false;
+    });
+    return probing;
   }
 
   function applyMode() {
@@ -187,7 +213,20 @@
   Array.prototype.forEach.call(document.querySelectorAll('#modes .mode'), function (b) {
     b.addEventListener('click', function () {
       if (b.dataset.mode === 'marked' && reviewReady !== true) {
-        status('Reading a page your teacher already marked is not switched on yet: the service behind it is not live. Marking with a scheme works now, and the sample is on the Marks tab.', 'err');
+        /* Ask again on the tap instead of refusing for the life of the page: a first check
+           that timed out on a slow connection must not lock the mode out. */
+        status('Checking whether the reading service is live\u2026', 'busy');
+        probeMarkedMode().then(function (ok) {
+          if (!ok) {
+            status('Reading a page your teacher already marked is not switched on yet: the service behind it did not answer. Marking with a scheme works now, and the sample is on the Marks tab.', 'err');
+            return;
+          }
+          state.draft.mode = 'marked';
+          save(); applyMode();
+          status(state.draft.sample
+            ? 'The sample sheet has no teacher\u2019s marks on it, so it only works in the other mode. Add a photo of a marked page for this one.'
+            : 'Photograph the page your teacher marked, then press "Read the teacher\u2019s marks".', state.draft.sample ? 'err' : 'ok');
+        });
         return;
       }
       state.draft.mode = b.dataset.mode === 'marked' ? 'marked' : 'scheme';
