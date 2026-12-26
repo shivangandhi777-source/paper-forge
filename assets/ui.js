@@ -567,12 +567,18 @@
   $('model').addEventListener('change', function () { state.settings.model = this.value; save(); });
 
   $('clearAll').addEventListener('click', function () {
+    /* The chosen mode lives on the draft, so clearing it without carrying the mode over
+       leaves the screen showing one mode while the app marks with the other: the button
+       says "Read the teacher's marks" and then asks for a question. Keep the mode, and
+       re-apply it to the screen. */
+    var keptMode = state.draft && state.draft.mode === 'marked' ? 'marked' : 'scheme';
     PF.store.clear();
     if (PF.quiz && PF.quiz.clearPracticeCache) PF.quiz.clearPracticeCache();
     state = PF.store.load();
     state.draft = blankDraft();
+    state.draft.mode = keptMode;
     $('apiKey').value = ''; $('subject').value = ''; $('chapter').value = '';
-    clearPages(); renderQuestions(); renderAll();
+    clearPages(); renderQuestions(); renderAll(); applyMode();
     /* Rendering writes the blank state back, so clear once more after it. */
     PF.store.clear();
     knownRev = 0;
