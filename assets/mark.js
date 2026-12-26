@@ -111,9 +111,17 @@
     if (Array.isArray(declared) && declared.length) {
       var byKey = {};
       got.forEach(function (q) { byKey[keyOf(q.number)] = q; });
+      /* Match by number, not by position. A declared question the reply did not cover must
+         stay on the card at zero, and borrowing the next answer by index is how it used to
+         disappear from the card and from the paper total. Positional matching is kept only
+         for a reply whose numbers match none of the paper's questions, which is a reply with
+         no usable numbers at all. */
+      var matched = 0;
+      declared.forEach(function (d) { if (byKey[keyOf(d.number)]) matched++; });
+      var positional = matched === 0 && got.length === declared.length;
       questions = declared.map(function (d, i) {
         var marks = Math.max(0, num(d.marks, 0));
-        var q = byKey[keyOf(d.number)] || got[i] || null;
+        var q = byKey[keyOf(d.number)] || (positional ? got[i] : null) || null;
         if (!q) {
           return {
             id: 'q' + (i + 1), number: String(d.number || ('Q' + (i + 1))), text: String(d.text || ''),
