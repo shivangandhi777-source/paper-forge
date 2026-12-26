@@ -301,3 +301,69 @@ footer{max-width:900px;margin:0 auto;padding:0 clamp(16px,4vw,48px) 48px;color:v
   .qdel { min-width: 40px; min-height: 40px; }
   .qmarks { min-height: 36px; }
 }
+
+/* ---------- depth ----------
+   One light, from the top left, on paper stock. Anything raised gets the same pair of
+   shadows, a tight contact shadow and a soft one further out, plus a 1px highlight where
+   the light catches its top edge. Anything cut into the page gets an inset shadow instead.
+   Nothing here animates, glows or moves on its own. */
+:root{
+  --sh-1:0 1px 1px rgba(74,58,32,.06),0 2px 5px rgba(74,58,32,.05);
+  --sh-2:0 1px 2px rgba(74,58,32,.07),0 6px 14px rgba(74,58,32,.07),0 16px 32px rgba(74,58,32,.05);
+  --sh-3:0 2px 3px rgba(74,58,32,.09),0 12px 26px rgba(74,58,32,.11),0 30px 60px rgba(74,58,32,.09);
+  --sh-sheet:0 2px 4px rgba(74,58,32,.14),0 10px 20px rgba(74,58,32,.12);
+  --lit:inset 0 1px 0 rgba(255,255,255,.9);
+  --sunken:inset 0 2px 5px rgba(74,58,32,.10),inset 0 -1px 0 rgba(255,255,255,.55);
+}
+
+/* raised: the cards the page is made of */
+.card,.qcard,.day{box-shadow:var(--sh-2),var(--lit);border-color:#e2d8c4}
+
+/* the scorecard is the heaviest object on the page */
+.scorecard{box-shadow:var(--sh-3),inset 0 1px 0 rgba(255,255,255,.08);border:1px solid rgba(0,0,0,.32)}
+.score .big{font-variant-numeric:tabular-nums;text-shadow:0 1px 0 rgba(0,0,0,.35),0 6px 18px rgba(0,0,0,.26)}
+.score .of{text-shadow:0 1px 0 rgba(0,0,0,.28)}
+.barbig{box-shadow:inset 0 1px 2px rgba(0,0,0,.35)}
+.barbig span{box-shadow:inset 0 1px 0 rgba(255,255,255,.35)}
+.slipbar{box-shadow:inset 0 1px 2px rgba(0,0,0,.35)}
+
+/* the marked sheet sits in a tray cut into the page, and lifts off it */
+.canvaswrap{background:#e9e1d0;box-shadow:var(--sunken);padding:10px}
+#sheet{box-shadow:var(--sh-sheet);border:1px solid rgba(74,58,32,.12);border-radius:6px}
+.thumb img{box-shadow:var(--sh-2),var(--lit);border-color:#e2d8c4}
+
+/* buttons press, and the press is visible */
+.primary{box-shadow:0 1px 0 rgba(0,0,0,.3),0 3px 8px rgba(27,25,23,.2),inset 0 1px 0 rgba(255,255,255,.12)}
+.primary:active{transform:translateY(1px);box-shadow:0 1px 0 rgba(0,0,0,.3),0 1px 2px rgba(27,25,23,.2)}
+.ghost,.horizons button,.filebtn{box-shadow:var(--sh-1),var(--lit)}
+.ghost:active,.horizons button:active{transform:translateY(1px);box-shadow:inset 0 2px 4px rgba(74,58,32,.12)}
+.horizons button.on{box-shadow:0 1px 0 rgba(0,0,0,.3),0 2px 6px rgba(27,25,23,.18)}
+
+/* the tab trough is cut in, the active tab sits up out of it */
+.tabs{box-shadow:var(--sunken)}
+.tabs button.on{box-shadow:var(--sh-1),var(--lit)}
+
+/* the dropzone is a well you put a photo into */
+.drop{box-shadow:var(--sunken);background:#fbf7ee}
+.drop:hover,.drop.over{box-shadow:inset 0 2px 6px rgba(191,58,43,.10)}
+
+/* small raised pieces */
+.stage,.qrow,.badge,.qtag,.qpage,.opt,.clock,.mistake,.modes .mode{box-shadow:var(--sh-1)}
+.modes .mode.on{box-shadow:var(--sh-2),var(--lit)}
+.clock{box-shadow:var(--sh-1),var(--lit)}
+.tip{box-shadow:0 2px 6px rgba(0,0,0,.2),0 14px 34px rgba(0,0,0,.3)}
+.how{box-shadow:0 2px 6px rgba(0,0,0,.2),0 30px 80px rgba(0,0,0,.32)}
+
+/* print: flat on paper, where a shadow would be a smudge */
+@media print{
+  .card,.qcard,.day,#sheet,.scorecard,.modes .mode{box-shadow:none !important;border:0}
+  .canvaswrap{background:transparent;box-shadow:none;padding:0}
+}
+
+/* a phone has less room for a wide shadow, so pull it in rather than let it clip */
+@media (max-width:520px){
+  :root{
+    --sh-2:0 1px 2px rgba(74,58,32,.07),0 4px 10px rgba(74,58,32,.07);
+    --sh-3:0 2px 3px rgba(74,58,32,.09),0 8px 18px rgba(74,58,32,.10);
+  }
+}
