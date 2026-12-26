@@ -163,11 +163,20 @@
   /* One POST with no image. A live route answers with its own 400 (the route exists,
      nothing was sent); a route that is not deployed answers 404, which carries no CORS
      header and so arrives here as a failed fetch. */
+  /* What counts as the service being there: an answer only a live route could give. Our own
+     400 (nothing sent) and 429 (the route is rate limited) both prove it exists, and so does
+     any 2xx. A 404 means no route, and a 5xx means the route is there but not answering, and
+     enabling the mode on that is the failure this check exists to prevent. */
+  function reviewReadyStatus(code) {
+    if (code >= 200 && code < 300) return true;
+    return code === 400 || code === 429;
+  }
+
   function askReviewService(timeoutMs) {
     var ctrl = root.AbortController ? new root.AbortController() : null;
     var timer = setTimeout(function () { if (ctrl) ctrl.abort(); }, timeoutMs);
     return fetch(REVIEW_PROBE, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}', signal: ctrl ? ctrl.signal : undefined })
-      .then(function (r) { clearTimeout(timer); return r.status !== 404; })
+      .then(function (r) { clearTimeout(timer); return reviewReadyStatus(r.status); })
       .catch(function () { clearTimeout(timer); return false; });
   }
 
