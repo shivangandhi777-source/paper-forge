@@ -61,7 +61,10 @@
       marksTotal: round1(total),
       box: normalizeBox(q.box),
       page: Math.max(0, Math.round(num(q.page, 0))),
-      steps: steps
+      steps: steps,
+      /* Carried through, so a question whose marks were refused stays refused when the
+         already-normalised page is normalised once more on the way to the card. */
+      needsReread: !!q.needsReread
     };
   }
 
@@ -134,6 +137,20 @@
         /* The scheme belongs to the question it was typed for, so it travels with it. */
         q.scheme = String(d.scheme || '').slice(0, 1600);
         if (marks > 0) {
+          /* A reply that hands this question more marks than it is worth cannot be rescaled:
+             scaling it down clamps the award into full marks, which is a fiction. It is
+             refused instead, so the question is shown as not marked and the card says why. */
+          var rawAward = q.steps.reduce(function (a, s) { return a + s.marksAwarded; }, 0);
+          if (rawAward > marks + 0.001) {
+            /* The steps stay, because they are what the student wrote and the model did read
+               them; only the marks are refused, and they are shown as not seen rather than as
+               lost, which would be a claim the reply does not support. */
+            q.steps.forEach(function (st) { st.verdict = 'missing'; st.marksAwarded = 0; });
+            q.needsReread = true;
+            q.marksAwarded = 0;
+            q.marksTotal = round1(marks);
+            return q;
+          }
           fitTotals(q.steps, marks);
           q.marksTotal = round1(marks);
         }

@@ -992,6 +992,8 @@
     if (p.sample) bits.push('sample sheet');
     if (pagesOf(p).length > 1) bits.push(pagesOf(p).length + ' pages');
     if (p.failedPages && p.failedPages.length && !p.partialAccepted) bits.push('partial: ' + (pagesOf(p).length - p.failedPages.length) + ' of ' + pagesOf(p).length + ' pages marked, not a final score');
+    var reread = (p.card.questions || []).filter(function (q) { return q.needsReread; }).length;
+    if (reread) bits.push('not final: ' + reread + (reread === 1 ? ' question was' : ' questions were') + ' not marked from the reply');
     if (p.card && p.card.handChecked) bits.push('marked by hand for the demo');
     $('scoreLine').textContent = bits.join(' · ');
     $('scoreWork').textContent = p.card.questions.map(function (q) { return fmt(q.marksAwarded); }).join(' + ')
@@ -1117,6 +1119,9 @@
       card.appendChild(head);
       if (q.text) card.appendChild(h('p', 'hint small', q.text));
       var list = h('ul', 'steps');
+      if (q.needsReread) {
+        list.appendChild(h('li', 'step', 'The reply gave this question more marks than it is worth, so its marks were refused. Press Mark again to mark it.'));
+      }
       if (!q.steps.length) {
         /* Three different things, and only one of them is a failure to read the page. A
            question the teacher gave full marks is the answer being right, not missing. */
